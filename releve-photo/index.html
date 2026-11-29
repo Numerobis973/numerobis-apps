@@ -224,6 +224,7 @@ async function demarrer(source, w, h, origine) {
   montrerTravail(); cadrer(); dessiner();
   await detecter();
   sauver();
+  if (BOITE) lirePhoto();
 }
 function choisirImageVideo(f) {
   // vidéo importée : on choisit au curseur l'image la plus nette et la plus en face, puis même travail qu'une photo
@@ -390,6 +391,7 @@ async function detecter() {
     memoriser();
     const gardees = R.lignes.filter(l => l.cote || l.main);       // on garde les lignes cotées ou tracées à la main
     R.lignes = gardees.concat(seg.map(t => ({ x1: +t.x1.toFixed(1), y1: +t.y1.toFixed(1), x2: +t.x2.toFixed(1), y2: +t.y2.toFixed(1) })));
+    if (R.elements) nommerLignes();
     sel = -1; dessiner();
     dire(`J'ai décalqué <b>${seg.length} lignes</b>. Touche celle dont tu connais la longueur et donne sa cote. ` +
          (R.redresse ? "" : "Façade prise de biais ? Commence par <b>⟂ Redresser</b>. ") + "Trop ou pas assez de lignes : <b>≡ Lignes</b>.");
@@ -502,6 +504,9 @@ async function validerRedressement() {
   const m = M.data64F, tr = (x, y) => { const z = m[6] * x + m[7] * y + m[8]; return { x: (m[0] * x + m[1] * y + m[2]) / z, y: (m[3] * x + m[4] * y + m[5]) / z }; };
   memoriser();
   const cotees = R.lignes.filter(l => l.cote || l.main).map(l => { const a = tr(l.x1, l.y1), b = tr(l.x2, l.y2); return { ...l, x1: a.x, y1: a.y, x2: b.x, y2: b.y }; });
+  if (R.elements) R.elements = R.elements.map(e => { const p = [tr(e.x0, e.y0), tr(e.x1, e.y0), tr(e.x1, e.y1), tr(e.x0, e.y1)];
+    return { ...e, x0: Math.min(...p.map(o => o.x)), y0: Math.min(...p.map(o => o.y)), x1: Math.max(...p.map(o => o.x)), y1: Math.max(...p.map(o => o.y)) }; });
+  R.coinsIA = null;
   const nouv = document.createElement("canvas"); nouv.width = W; nouv.height = H; cv.imshow(nouv, dst);
   s.delete(); d.delete(); M.delete(); src.delete(); dst.delete();
   IMG = nouv; R.redresse = true; R.lignes = cotees; mode = "lignes"; poignees = null; sel = -1; cible = null; clearTimeout(minuteLoupe);
@@ -684,7 +689,7 @@ function ouvrirFiche() {
   if (!actifBout) actifBout = 2; setTimeout(majPad, 0);
   $("fiche").hidden = false; $("outils").hidden = true;
   const deg = Math.round(angle(l) * 180 / Math.PI), dir = (deg < 15 || deg > 165) ? "horizontale" : (deg > 75 && deg < 105) ? "verticale" : "en biais";
-  $("fEtiq").textContent = "Ligne " + dir + (l.cote ? " · cotée" : "");
+  $("fEtiq").textContent = (l.nom ? l.nom[0].toUpperCase() + l.nom.slice(1) : "Ligne " + dir) + (l.cote ? " · cotée" : "");
   $("fMesure").textContent = l.cote ? fmt(l.cote) : R.sx ? (R.redresse ? "" : "≈ ") + fmt(metres(l)) : "à coter";
   $("fCote").value = l.cote ? String(l.cote).replace(".", ",") : "";
 }
@@ -748,7 +753,7 @@ $("bAimant").onclick = () => { aimant = !aimant; majOutils(); dire(aimant ? "<b>
 $("bQuitter").onclick = () => { mode = "lignes"; poignees = null; cible = null; clearTimeout(minuteLoupe); majOutils(); dessiner(); dire("Redressement annulé."); };
 $("bRedresser").onclick = () => {
   if (mode === "redresser") return validerRedressement();
-  fermerFiche(); mode = "redresser"; poignees = quadAuto(); actif = 0; vue = "photo"; majOutils(); dessiner();
+  fermerFiche(); mode = "redresser"; poignees = R.coinsIA && !R.redresse ? R.coinsIA.map(p => ({ ...p })) : quadAuto(); actif = 0; vue = "photo"; majOutils(); dessiner();
   dire("Mets les <b>4 viseurs</b> sur les coins d'un rectangle de la façade (1 haut gauche, 2 haut droite, 3 bas droite, 4 bas gauche) : pose le doigt <b>à côté</b> d'un viseur et glisse, la <b>loupe</b> montre le détail. Pour finir au pixel près : touche un viseur, puis les <b>flèches</b>. Puis <b>✓ Valider</b>.");
 };
 $("bTracer").onclick = () => { fermerFiche(); mode = mode === "tracer" ? "lignes" : "tracer"; majOutils(); dessiner(); dire(mode === "tracer" ? "Pose le doigt au début de la ligne et glisse jusqu'à la fin, en suivant la <b>loupe</b>. Tu pourras ensuite ajuster chaque bout." : "Mode choix des lignes."); };
@@ -964,15 +969,111 @@ function executer(t) {
   if (/^envoie.*num[ée]robis/.test(b)) return envoyerNumerobis();
   if (/^(partage|exporte|envoie)/.test(b)) return panneauExport();
   if (/^nom\s+/.test(b)) { R.nom = t.replace(/^nom\s+/i, "").trim(); $("titre").textContent = R.nom; sauver(); return dire(`Relevé renommé <b>${esc(R.nom)}</b>.`); }
+  if (BOITE && navigator.onLine && !/^note\b/.test(b)) return comprendre(t);
+  return ajouterNote(t);
+}
+
+// ============================================================ Claude dans l'appli (version Claude, avec réseau) : économe en jetons
+// Règles d'économie : rien n'est envoyé si l'appli comprend seule ; une seule lecture par photo (gardée avec le relevé) ;
+// photo réduite à 768 px ; liste de lignes résumée (40 au plus) ; réponses en JSON court ; modèle rapide.
+let IA = undefined;
+async function ia() {
+  if (!BOITE || !window.claude || !navigator.onLine) return null;
+  if (IA === undefined) { try { IA = await claude.use("sample"); } catch (e) { IA = null; } }
+  return IA;
+}
+function erreurIA(e) {
+  const c = e && e.code;
+  if (c === "not_granted") { IA = null; return "Tu as refusé que je t'aide dans l'appli : elle marche seule, sans moi."; }
+  if (c === "rate_limited") return "Je suis très sollicité : réessaie dans une minute.";
+  return "Je n'ai pas pu répondre (" + esc(c || "réseau") + ").";
+}
+const pc = (v, t) => Math.round(v / t * 100);
+function descripteurs() {
+  // résumé compact : lignes nommées, ligne choisie, puis les plus longues
+  const W = IMG.width, H = IMG.height, vues = new Set(), out = [];
+  const ajoute = i => { if (vues.has(i) || out.length >= 40) return; vues.add(i); const l = R.lignes[i], d = Math.round(angle(l) * 180 / Math.PI);
+    out.push([i, l.nom || "", d < 15 || d > 165 ? "h" : d > 75 && d < 105 ? "v" : "o", pc((l.x1 + l.x2) / 2, W) + "," + pc((l.y1 + l.y2) / 2, H), pc(long(l), W), l.cote || ""].join("|")); };
+  R.lignes.forEach((l, i) => { if (l.nom || l.cote) ajoute(i); }); if (sel >= 0) ajoute(sel);
+  R.lignes.map((l, i) => [i, long(l)]).sort((a, b) => b[1] - a[1]).forEach(([i]) => ajoute(i));
+  return out.join("\n");
+}
+async function comprendre(t) {
+  const s = await ia(); if (!s) return ajouterNote(t);
+  dire("💭 …");
+  const p = `Relevé de façade sur téléphone. Lignes (id|nom|sens h/v/o|milieu x%,y% depuis haut-gauche|longueur en % de la largeur|cote m) :\n${descripteurs()}\n` +
+    `Ligne choisie : ${sel >= 0 ? sel : "aucune"}. Phrase de Charly : «${t.slice(0, 300)}»\n` +
+    `JSON seul : {"actions":[{"a":"cote","id":0,"m":1.2} ou {"a":"note","texte":"…","id":null}],"dire":"phrase courte, tutoiement"}. ` +
+    `Cote seulement si la phrase donne une longueur réelle ; prends la ligne qui correspond (nom, gauche=x% petit, haut=y% petit, largeur=h, hauteur=v). Sinon une note.`;
+  let r; try { r = await s.json(p, { modelTier: "quick" }); } catch (e) { ajouterNote(t, true); return dire(erreurIA(e) + " J'ai gardé ta phrase en note."); }
+  const acts = Array.isArray(r && r.actions) ? r.actions.slice(0, 6) : []; let n = 0;
+  memoriser();
+  for (const a of acts) {
+    if (a.a === "cote" && R.lignes[a.id] && +a.m > 0 && +a.m < 200) { R.lignes[a.id].cote = Math.round(+a.m * 1000) / 1000; n++; }
+    else if (a.a === "note" && a.texte) R.notes.push({ texte: String(a.texte).slice(0, 300), ligne: R.lignes[a.id] ? a.id : null, quand: Date.now() });
+  }
+  if (!acts.length) R.notes.push({ texte: t, ligne: null, quand: Date.now() });
+  if (n) { majEchelle(); majOutils(); }
+  sauver(); dessiner(); dire(esc(String((r && r.dire) || (n ? "Cote posée." : "Noté.")).slice(0, 300)));
+}
+function ajouterNote(t, silencieux) {
   const texte = t.replace(/^note\s*:?\s*/i, "").trim(); if (!texte) return dire("Écris la note après « note ».");
   memoriser(); R.notes.push({ texte, ligne: sel >= 0 ? sel : null, quand: Date.now() }); sauver();
-  dire(`Note ajoutée${sel >= 0 ? " à la ligne choisie" : ""} : <b>${esc(texte)}</b>.`);
+  if (!silencieux) dire(`Note ajoutée${sel >= 0 ? " à la ligne choisie" : ""} : <b>${esc(texte)}</b>.`);
+}
+async function lirePhoto() {
+  // une seule lecture par photo : portes, fenêtres, niveaux, et les 4 coins proposés pour le redressement
+  if (!R || R.elements) return; const s = await ia(); if (!s) return;
+  let lim = null; try { lim = await s.limits(); } catch (e) {} if (!lim || !lim.images) return;
+  const id = R.id, k = Math.min(1, 768 / Math.max(IMG.width, IMG.height)), c = document.createElement("canvas");
+  c.width = Math.round(IMG.width * k); c.height = Math.round(IMG.height * k); c.getContext("2d").drawImage(IMG, 0, 0, c.width, c.height);
+  const img = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.7));
+  const p = `Photo d'une façade de bâtiment. JSON seul, coordonnées en % entiers de l'image (0,0 = haut gauche) : ` +
+    `{"el":[{"t":"fenetre|porte|portail|garage|niveau|toiture|garde-corps","b":[x0,y0,x1,y1]}],"coins":[[x,y],[x,y],[x,y],[x,y]]}. ` +
+    `"el" : 40 au plus, les vraies ouvertures et les lignes de niveau (dalles, corniches). "coins" : le plus grand rectangle de la façade, dans l'ordre haut-gauche, haut-droite, bas-droite, bas-gauche.`;
+  let r; try { r = await s.json(p, { modelTier: "quick", images: [img] }); } catch (e) { return dire(erreurIA(e)); }
+  if (!R || R.id !== id || R.redresse) return;          // la photo a changé entre-temps
+  const W = IMG.width, H = IMG.height, ok = v => Number.isFinite(+v);
+  R.elements = (Array.isArray(r && r.el) ? r.el : []).slice(0, 40).filter(e => Array.isArray(e.b) && e.b.length === 4 && e.b.every(ok))
+    .map(e => ({ t: String(e.t || "élément").replace("fenetre", "fenêtre").slice(0, 20), x0: Math.min(e.b[0], e.b[2]) * W / 100, y0: Math.min(e.b[1], e.b[3]) * H / 100, x1: Math.max(e.b[0], e.b[2]) * W / 100, y1: Math.max(e.b[1], e.b[3]) * H / 100 }));
+  const co = r && r.coins; if (Array.isArray(co) && co.length === 4 && co.every(q => Array.isArray(q) && ok(q[0]) && ok(q[1]))) R.coinsIA = co.map(q => ({ x: q[0] * W / 100, y: q[1] * H / 100 }));
+  const n = nommerLignes(); sauver(); dessiner();
+  const compte = {}; R.elements.forEach(e => compte[e.t] = (compte[e.t] || 0) + 1);
+  const liste = Object.entries(compte).map(([t, c]) => `${c} ${t}${c > 1 && !/s$/.test(t) ? "s" : ""}`).join(", ");
+  if (liste) dire(`👁 J'ai repéré ${esc(liste)} ; ${n} ligne${n > 1 ? "s portent" : " porte"} leur nom. ` + (R.coinsIA ? "Pour la façade de face, j'ai placé les coins : touche <b>⟂ Redresser</b> pour vérifier." : "") + " Tu peux me parler librement : « la porte fait 2,15 ».");
+}
+function nommerLignes() {
+  // donne aux lignes qui bordent un élément repéré un nom lisible (« fenêtre 2 · largeur »), sans rappeler Claude
+  if (!R.elements) return 0; const m = Math.max(IMG.width, IMG.height), tol = m * 0.015; let n = 0;
+  const els = R.elements.slice().sort((a, b) => (a.y0 - b.y0) || (a.x0 - b.x0)), num = {};
+  R.lignes.forEach(l => { if (!l.main) delete l.nom; });
+  els.forEach(e => {
+    num[e.t] = (num[e.t] || 0) + 1; const nom = e.t + (["niveau", "toiture"].includes(e.t) ? "" : " " + num[e.t]);
+    const bords = [["h", e.y0, "largeur (haut)"], ["h", e.y1, "largeur (bas)"], ["v", e.x0, "hauteur (gauche)"], ["v", e.x1, "hauteur (droite)"]];
+    for (const [sens, pos, quoi] of bords) {
+      let best = null, bd = tol;
+      R.lignes.forEach(l => {
+        if (l.nom) return; const d = Math.round(angle(l) * 180 / Math.PI), h = d < 12 || d > 168, v = d > 78 && d < 102;
+        if (sens === "h" ? !h : !v) return;
+        const mil = sens === "h" ? (l.y1 + l.y2) / 2 : (l.x1 + l.x2) / 2, a = sens === "h" ? Math.min(l.x1, l.x2) : Math.min(l.y1, l.y2), b = sens === "h" ? Math.max(l.x1, l.x2) : Math.max(l.y1, l.y2);
+        const lo = sens === "h" ? e.x0 : e.y0, hi = sens === "h" ? e.x1 : e.y1, recouvre = Math.min(b, hi) - Math.max(a, lo);
+        if (recouvre < (hi - lo) * 0.4) return; const dd = Math.abs(mil - pos); if (dd < bd) { bd = dd; best = l; }
+      });
+      if (best) { best.nom = nom + " · " + (["niveau", "toiture"].includes(e.t) ? "ligne" : quoi); n++; }
+    }
+  });
+  return n;
 }
 
 // ============================================================ envoi à Numérobis (boîte d'envoi de la version Claude)
 async function importerReleve(f) {
   try {
-    const r = JSON.parse(await f.text()); if (r.format !== "releve_photo_numerobis_1" || !r.image) throw new Error("format");
+    const r = JSON.parse(await f.text());
+    if (r.format === "releve_photo_numerobis_lot_1" && Array.isArray(r.releves)) {   // relevés faits hors ligne, transférés d'un coup
+      let n = 0; for (const x of r.releves) { if (!x || !x.image || !x.id) continue; if (await bd("lire", x.id)) continue; x.envoi = null; x.maj = Date.now(); await bd("ecrire", x); n++; }
+      dire(`<b>${n} relevé${n > 1 ? "s" : ""}</b> transféré${n > 1 ? "s" : ""}. Ouvre-les depuis <b>≡ Mes relevés</b>.`); return;
+    }
+    if (r.format !== "releve_photo_numerobis_1" || !r.image) throw new Error("format");
     delete r.format; delete r.unites; if (await bd("lire", r.id)) r.id = "r" + Date.now(); r.envoi = null; r.maj = Date.now();
     await bd("ecrire", r); await ouvrirReleve(r.id); setTimeout(() => dire(`Relevé <b>${esc(r.nom)}</b> importé.`), 400);
   } catch (e) { dire("Ce fichier n'est pas un relevé de l'appli (format attendu : 🗂 Relevé complet)."); }
@@ -1001,6 +1102,40 @@ async function envoyerNumerobis() {
   if (!navigator.onLine) { majHorsLigne(); return dire("📴 Pas de réseau : le relevé est <b>en attente</b>. Il partira tout seul dès que le téléphone sera reconnecté."); }
   dire("📨 J'envoie le relevé à Numérobis…"); traiterFile();
 }
+// ============================================================ une icône, deux moteurs (version téléphone seulement)
+async function joignable() {
+  if (!navigator.onLine) return false;
+  if (typeof window.__essaiJoignable === "boolean") return window.__essaiJoignable;   // pour les essais automatiques
+  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 3000); await fetch("https://claude.ai/favicon.ico", { mode: "no-cors", cache: "no-store", signal: c.signal }); clearTimeout(t); return true; } catch (e) { return false; }
+}
+async function aiguiller() {
+  // avec réseau : la version Claude ; sans réseau : on reste ici. Les relevés faits ici sont d'abord proposés au transfert.
+  if (BOITE || !LIEN_CLAUDE || /[?&]local/.test(location.search) || !(await joignable())) return;
+  const a = ((await bd("tout")) || []).filter(r => !r.transfere);
+  const aller = () => { location.href = LIEN_CLAUDE; };
+  if (!a.length) {
+    panneau(`<h2>Ouverture de la version Claude…</h2><p>Tu es connecté : je t'ouvre la version avec Claude.</p><button class="second" id="aRester">Rester sur la version locale</button>`);
+    const t = setTimeout(aller, 1500); $("aRester").onclick = () => { clearTimeout(t); $("panneau").hidden = true; };
+    return;
+  }
+  panneau(`<h2>${a.length} relevé${a.length > 1 ? "s" : ""} fait${a.length > 1 ? "s" : ""} hors ligne</h2>
+    <p>Pour les retrouver dans la version Claude : ① <b>Transférer</b> (un seul fichier), ② dans la version Claude, <b>Importer</b> ce fichier.</p>
+    <button class="gros" id="aTransf" style="width:100%;justify-content:center">① Transférer</button>
+    <p style="margin-top:12px"><button class="second" id="aAller">Ouvrir la version Claude sans transférer</button> <button class="second" id="aRester">Rester ici</button></p>`);
+  $("aRester").onclick = () => { $("panneau").hidden = true; };
+  $("aAller").onclick = aller;
+  $("aTransf").onclick = async () => {
+    const nom = "Releves_hors_ligne_" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".json";
+    const f = new File([JSON.stringify({ format: "releve_photo_numerobis_lot_1", releves: a })], nom, { type: "application/json" });
+    let ok = false;
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nom }); ok = true; } } catch (e) { if (e.name === "AbortError") return; }
+    if (!ok) { const l = document.createElement("a"); l.href = URL.createObjectURL(f); l.download = nom; document.body.appendChild(l); l.click(); l.remove(); }
+    for (const r of a) { r.transfere = Date.now(); await bd("ecrire", r); }
+    panneau(`<h2>② Dans la version Claude</h2><p>Touche <b>🖼 Importer</b> et choisis <b>${esc(nom)}</b> (dans tes téléchargements ou là où tu l'as partagé).</p><button class="gros" id="aAller2" style="width:100%;justify-content:center">Ouvrir la version Claude</button>`);
+    $("aAller2").onclick = aller;
+  };
+}
+
 let ENVOI = null;
 async function boite() { if (!ENVOI) { if (!window.claude) return null; const [assets, db] = await Promise.all([claude.use("assets"), claude.use("db")]); if (!assets || !db) return null; ENVOI = { assets, db }; } return ENVOI; }
 async function traiterFile() {
@@ -1046,7 +1181,7 @@ addEventListener("offline", majHorsLigne);
 addEventListener("online", () => { majHorsLigne(); traiterFile(); });
 
 // ============================================================ démarrage
-ouvrirBD().then(() => { majHorsLigne(); if (BOITE) setTimeout(() => { traiterFile(); suivreTout(); }, 1200); });
+ouvrirBD().then(() => { majHorsLigne(); if (BOITE) setTimeout(() => { traiterFile(); suivreTout(); }, 1200); else aiguiller(); });
 taille();
 setTimeout(() => chargerOpenCV().catch(() => {}), 1500);   // préchargé pendant que Charly cadre sa photo
 </script>
