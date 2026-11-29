@@ -1063,7 +1063,7 @@ function nommerLignes() {
         if (sens === "h" ? !h : !v) return;
         const mil = sens === "h" ? (l.y1 + l.y2) / 2 : (l.x1 + l.x2) / 2, a = sens === "h" ? Math.min(l.x1, l.x2) : Math.min(l.y1, l.y2), b = sens === "h" ? Math.max(l.x1, l.x2) : Math.max(l.y1, l.y2);
         const lo = sens === "h" ? e.x0 : e.y0, hi = sens === "h" ? e.x1 : e.y1, recouvre = Math.min(b, hi) - Math.max(a, lo);
-        if (recouvre < (hi - lo) * 0.4) return; const dd = Math.abs(mil - pos); if (dd < bd) { bd = dd; best = l; }
+        if (recouvre < (hi - lo) * 0.4 || b - a > (hi - lo) * 1.6 + tol) return;   /* la ligne doit avoir à peu près la taille du bord */ const dd = Math.abs(mil - pos); if (dd < bd) { bd = dd; best = l; }
       });
       if (best) { best.nom = nom + " · " + (["niveau", "toiture"].includes(e.t) ? "ligne" : quoi); n++; }
     }
