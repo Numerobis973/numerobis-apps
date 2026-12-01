@@ -62,6 +62,8 @@ footer{background:var(--jungle);border-top:1px solid #2c5a44;padding:8px max(10p
 #panneau .item small{color:var(--doux)}
 #panneau .choix{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #panneau .choix button{background:var(--jungle-2);padding:14px 10px;border-radius:12px;font-weight:600;color:var(--or-clair);text-align:left}
+#panneau .choix .lienViseur{background:var(--jungle-2);padding:14px 10px;border-radius:12px;font-weight:600;color:var(--or-clair);text-align:left;text-decoration:none}
+#panneau .choix .lienViseur small{display:block;font-weight:400;color:var(--doux);margin-top:2px}
 #panneau .choix button small{display:block;font-weight:400;color:var(--doux);margin-top:2px}
 #panneau p{color:var(--doux)}
 #attente{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,28,19,.75);z-index:4;font:600 15px Barlow,sans-serif;color:var(--or-clair);text-align:center;padding:20px}
@@ -82,6 +84,19 @@ footer{background:var(--jungle);border-top:1px solid #2c5a44;padding:8px max(10p
 .barre button.micro{background:var(--jungle-3);color:var(--or-clair)}
 .barre button.micro.ecoute{background:#c0392b;color:#fff;animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
+#viseur{position:fixed;inset:0;z-index:20;background:#000}
+#visVideo,#visCalque{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#visFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#visHaut{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));display:flex;gap:8px;align-items:flex-start}
+#visPuces{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.puce{padding:4px 9px;border-radius:14px;font:600 12px "Barlow Semi Condensed",sans-serif;background:rgba(0,0,0,.6);border:1px solid}
+.puce.ok{color:var(--ok);border-color:var(--ok)}.puce.moyen{color:var(--or);border-color:var(--or)}.puce.mal{color:var(--alerte);border-color:var(--alerte)}.puce.neutre{color:var(--doux);border-color:#555}
+#visMsg{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));text-align:center;font:600 16px Barlow,sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:12px;padding:8px 10px}
+#visBas{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:0 max(14px,env(safe-area-inset-left,0px))}
+#visDeclic{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.2)}
+#visDeclic.moyen{background:rgba(232,180,76,.75)}#visDeclic.pret{background:var(--ok)}
+.petit{background:rgba(15,42,29,.88);border:1px solid #3a6b52;color:var(--or-clair);padding:9px 11px;border-radius:18px;font:600 13px "Barlow Semi Condensed",sans-serif}
+#visAuto{justify-self:start}#visAuto.actif{background:var(--or);color:var(--jungle)}#visNatif,#visFin{justify-self:end}
 [hidden]{display:none!important}
 </style>
 
@@ -100,6 +115,7 @@ footer{background:var(--jungle);border-top:1px solid #2c5a44;padding:8px max(10p
       <img src="icone-192.png" alt="" style="width:84px;height:84px;border-radius:18px">
       <button class="gros" id="bPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/></svg>Prendre une photo</button>
       <p>Photographie une façade ou un mur, bien en entier. Les lignes sont reconnues tout de suite : touche une ligne, donne sa cote réelle, et tout se met à l'échelle.</p>
+      <button class="second" id="bSerie">🧩 Grand mur : plusieurs photos</button>
       <button class="second" id="bImport">🖼 Importer une photo ou une vidéo</button>
       <button class="second" id="bMes">Mes relevés</button>
     </div>
@@ -140,7 +156,16 @@ footer{background:var(--jungle);border-top:1px solid #2c5a44;padding:8px max(10p
   </footer>
 </div>
 <input type="file" id="fichier" accept="image/*" capture="environment" hidden>
-<input type="file" id="importer" accept="image/*,video/*,.json,application/json" hidden>
+<input type="file" id="importer" accept="image/*,video/*,.json,application/json" multiple hidden>
+<input type="file" id="plusieurs" accept="image/*" multiple hidden>
+<input type="file" id="filmer" accept="video/*" capture="environment" hidden>
+<div id="viseur" hidden>
+  <video id="visVideo" playsinline muted autoplay></video>
+  <canvas id="visCalque"></canvas><div id="visFlash"></div>
+  <div id="visHaut"><button class="rond" id="visFermer" aria-label="Fermer le viseur">✕</button><div id="visPuces"></div></div>
+  <div id="visMsg">Je prépare le guidage…</div>
+  <div id="visBas"><button class="petit" id="visAuto">Auto : non</button><button id="visDeclic" aria-label="Prendre la photo"></button><button class="petit" id="visFin" hidden>🧩 Assembler (0)</button><button class="petit" id="visNatif">Appareil du téléphone</button></div>
+</div>
 
 <script>
 "use strict";
@@ -157,7 +182,8 @@ const C = $("vue"), ctx = C.getContext("2d");
 
 // ============================================================ version : téléphone seul (GitHub) ou ouverte dans Claude
 const BOITE = false;                 // vrai dans la version ouverte dans Claude : bouton « Envoyer à Numérobis »
-const LIEN_CLAUDE = "https://claude.ai/artifact/Sh1rFWDrSzguHoSDNbdTZv";              // adresse de la version Claude, pour y passer depuis le téléphone
+const LIEN_CLAUDE = "https://claude.ai/artifact/Sh1rFWDrSzguHoSDNbdTZv";
+const LIEN_VISEUR = "https://numerobis973.github.io/numerobis-apps/releve-photo/?local";   // version téléphone : seule à pouvoir ouvrir la caméra en direct              // adresse de la version Claude, pour y passer depuis le téléphone
 const SRC_OPENCV = "opencv.js", SRC_THREE = "three.min.js";
 
 // ============================================================ OpenCV (chargé en arrière-plan)
@@ -206,10 +232,23 @@ function sauver() { clearTimeout(minuteur); minuteur = setTimeout(() => { if (R)
 function memoriser() { if (R) { historique.push(JSON.stringify({ lignes: R.lignes, notes: R.notes, sx: R.sx, sy: R.sy })); if (historique.length > 40) historique.shift(); } }
 
 // ============================================================ photo
-$("bPhoto").onclick = () => $("fichier").click();
+$("bPhoto").onclick = () => ouvrirViseur(false);
+$("bSerie").onclick = () => ouvrirViseur(true);
+$("visFermer").onclick = fermerViseur;
+$("visDeclic").onclick = () => declencher();
+$("visNatif").onclick = () => { fermerViseur(); $("fichier").click(); };
+$("visFin").onclick = () => { const l = VIS.serie.slice(); fermerViseur(); if (l.length) assemblerPhotos(l); };
+$("visAuto").onclick = () => { VIS.auto = !VIS.auto; $("visAuto").textContent = "Auto : " + (VIS.auto ? "oui" : "non"); $("visAuto").classList.toggle("actif", VIS.auto);
+  if (VIS.auto) $("visMsg").textContent = VIS.modeSerie ? "Auto : avance doucement le long du mur, je prends une photo dès que l'image est nette et que tu t'es déplacé." : "Auto : la photo partira toute seule dès que tout est vert."; };
+$("plusieurs").onchange = async e => { const fs = [...e.target.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)); e.target.value = ""; if (!fs.length) return;
+  attente("J'ouvre les photos…"); const l = [];
+  for (const f of fs.slice(0, 10)) { const b = await createImageBitmap(f).catch(() => null); if (b) l.push({ src: b, w: b.width, h: b.height, nom: f.name }); }
+  attente(""); if (!l.length) return dire("Je n'arrive pas à lire ces photos."); assemblerPhotos(l); };
+$("filmer").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) choisirImageVideo(f); };
 $("bImport").onclick = () => $("importer").click();
 $("fichier").onchange = $("importer").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const fs = [...e.target.files]; e.target.value = ""; const f = fs[0]; if (!f) return;
+  if (fs.length > 1 && fs.every(x => /^image\//.test(x.type))) { $("plusieurs").onchange({ target: { files: fs, value: "" } }); return; }
   if (/\.json$/i.test(f.name) || f.type === "application/json") return importerReleve(f);
   if (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name)) return choisirImageVideo(f);
   attente("J'ouvre la photo…");
@@ -217,37 +256,68 @@ $("fichier").onchange = $("importer").onchange = async e => {
   if (!bmp) { attente(""); return dire("Je n'arrive pas à lire cette photo."); }
   demarrer(bmp, bmp.width, bmp.height, f.name);
 };
-async function demarrer(source, w, h, origine) {
+async function demarrer(source, w, h, origine, pre) {
   // point de départ commun : photo prise, photo importée, ou image choisie dans une vidéo
   $("panneau").hidden = true;
   const max = 1600, k = Math.min(1, max / Math.max(w, h));
-  IMG = document.createElement("canvas"); IMG.width = Math.round(w * k); IMG.height = Math.round(h * k);
-  IMG.getContext("2d").drawImage(source, 0, 0, IMG.width, IMG.height);
+  attente("Je regarde la photo…");
+  const mi = pre || await mireAppliquer(source, w, h); attente("");
+  if (mi && mi.trouve) { IMG = mi.canvas; }
+  else { IMG = document.createElement("canvas"); IMG.width = Math.round(w * k); IMG.height = Math.round(h * k);
+    IMG.getContext("2d").drawImage(source, 0, 0, IMG.width, IMG.height); }
   const d = new Date();
   R = { id: "r" + d.getTime(), nom: "Relevé du " + d.toLocaleDateString("fr-FR") + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
         cree: d.getTime(), lignes: [], notes: [], sx: null, sy: null, redresse: false, sensibilite: 1, origine: origine || "photo" };
+  if (mi && mi.trouve) { R.mire = { ...mi.mire, mpp: mi.mpp }; R.redresse = true; R.proportions = "mire"; R.sx = R.sy = mi.mpp; }
+  if (mi && mi.assemblage) R.assemblage = mi.assemblage;
+  if (mi && mi.qualite) R.qualite = { nette: Math.round(mi.qualite.nette), lumiere: +mi.qualite.lumiere.toFixed(2) };
   historique = []; sel = -1; mode = "lignes"; poignees = null;
   montrerTravail(); cadrer(); dessiner();
   await detecter();
   sauver();
+  if (R.assemblage) setTimeout(() => dire(`<b>${R.assemblage.placees} photos sur ${R.assemblage.n}</b> assemblées à plat et à l'échelle grâce ${R.assemblage.feuilles > 1 ? "aux " + R.assemblage.feuilles + " mires" : "à la mire (photo " + R.assemblage.ref + ")"}${R.assemblage.rates.length ? ` ; photo${R.assemblage.rates.length > 1 ? "s" : ""} ${R.assemblage.rates.join(", ")} laissée${R.assemblage.rates.length > 1 ? "s" : ""} de côté (pas assez de points communs)` : ""}. Touche une ligne pour voir sa longueur et son ±.`), 1500);
+  else if (R.mire) setTimeout(() => dire(`Mire vue (${R.mire.n} marqueur${R.mire.n > 1 ? "s" : ""}) : façade <b>remise de face et à l'échelle</b> toute seule, à ± ${(R.mire.rel * 100).toFixed(1).replace(".", ",")} % près${R.mire.etalonnee ? "" : " (imprimante non étalonnée : menu ▸ Étalonner la mire)"}. Touche une ligne pour voir sa longueur. Les cotes que tu donnes restent prioritaires.`), 1500);
+  else if (R.qualite && R.qualite.nette < 12) setTimeout(() => dire("La photo semble <b>floue</b> : si tu peux, reprends-la en tenant le téléphone bien immobile."), 60);
+  else if (R.qualite && R.qualite.lumiere < 0.12) setTimeout(() => dire("La photo est très <b>sombre</b> : si tu peux, reprends-la avec plus de lumière."), 60);
   if (BOITE) lirePhoto();
 }
 function choisirImageVideo(f) {
-  // vidéo importée : on choisit au curseur l'image la plus nette et la plus en face, puis même travail qu'une photo
+  // vidéo : je passe tout en revue et je me place sur l'image la plus nette (avec la mire si possible) ;
+  // Charly peut garder cette image, en choisir une autre, ou faire assembler tout le mur (images clés)
   const url = URL.createObjectURL(f);
-  panneau(`<h2>Choisis l'image</h2><p>Fais glisser le curseur jusqu'à l'image la plus nette, où la façade est la plus entière.</p>
-    <video id="vImp" src="${url}" playsinline muted preload="auto" style="width:100%;max-height:46vh;background:#000;border-radius:10px"></video>
-    <input id="vCurseur" type="range" min="0" max="1000" value="0" style="width:100%;margin:12px 0;accent-color:#e8b44c">
+  panneau(`<h2>Images de la vidéo</h2><p id="vInfo">Je cherche l'image la plus nette… <b id="vPct">0 %</b></p>
+    <video id="vImp" src="${url}" playsinline muted preload="auto" style="width:100%;max-height:40vh;background:#000;border-radius:10px"></video>
+    <div id="vTop" style="display:flex;gap:6px;margin:8px 0;overflow-x:auto"></div>
+    <input id="vCurseur" type="range" min="0" max="1000" value="0" style="width:100%;margin:6px 0;accent-color:#e8b44c">
     <div style="display:flex;gap:8px;justify-content:space-between"><button class="btn" id="vMoins">◀ image</button><span id="vTemps" style="align-self:center;color:#b9c7bd">0,0 s</span><button class="btn" id="vPlus">image ▶</button></div>
-    <button class="gros" id="vOk" style="margin:14px auto 0;justify-content:center">Utiliser cette image</button>`);
-  const v = $("vImp"), c = $("vCurseur"), t = $("vTemps");
-  const aller = x => { if (!v.duration) return; v.currentTime = Math.max(0, Math.min(v.duration - 0.05, x)); t.textContent = v.currentTime.toFixed(1).replace(".", ",") + " s"; c.value = Math.round(v.currentTime / v.duration * 1000); };
-  v.onloadedmetadata = () => aller(0);
-  c.oninput = () => aller(v.duration * c.value / 1000);
-  $("vMoins").onclick = () => aller(v.currentTime - 1 / 30); $("vPlus").onclick = () => aller(v.currentTime + 1 / 30);
-  $("vOk").onclick = () => { if (!v.videoWidth) return dire("La vidéo n'est pas encore prête, réessaie dans une seconde.");
-    demarrer(v, v.videoWidth, v.videoHeight, f.name + " à " + v.currentTime.toFixed(1) + " s"); URL.revokeObjectURL(url);
-    setTimeout(() => dire(`Image prise à <b>${v.currentTime.toFixed(1).replace(".", ",")} s</b> de la vidéo. Le relevé vidéo complet (plusieurs images, 3D) arrive à l'étape 3.`), 50); };
+    <div class="choix" style="margin-top:12px"><button id="vOk">✓ Utiliser cette image<small>Une seule photo</small></button><button id="vMur" disabled>🧩 Assembler tout le mur<small id="vMurInfo">après l'analyse</small></button></div>`);
+  const v = $("vImp"), c = $("vCurseur"), t = $("vTemps"); let vus = null, occupe = true;
+  const montrer = () => { t.textContent = v.currentTime.toFixed(1).replace(".", ",") + " s"; if (v.duration) c.value = Math.round(v.currentTime / v.duration * 1000); };
+  const aller = async x => { if (!v.duration) return; await allerA(v, x); montrer(); };
+  v.onloadedmetadata = async () => {
+    try {
+      vus = await scruterVideo(v, (i, n) => { const e = $("vPct"); if (e) e.textContent = Math.round(i / n * 100) + " %"; });
+      const top = vus.slice().sort((a, b) => b.note - a.note).filter((x, i, l) => l.findIndex(y => Math.abs(y.t - x.t) < 0.6) === i).slice(0, 3);
+      await aller(top[0].t);
+      const mi = top[0].a.mire.n;
+      $("vInfo").innerHTML = `Placé sur l'image la plus nette${mi ? " <b>avec la mire</b>" : ""}, à <b>${top[0].t.toFixed(1).replace(".", ",")} s</b>. Les 3 meilleures :`;
+      $("vTop").innerHTML = top.map((x, i) => `<button class="btn" data-t="${x.t}">${i + 1}. ${x.t.toFixed(1).replace(".", ",")} s${x.a.mire.n ? " 🎯" : ""}</button>`).join("");
+      $("vTop").querySelectorAll("[data-t]").forEach(b => b.onclick = () => aller(+b.dataset.t));
+      const cles = imagesCles(vus, await dureeVideo(v));
+      $("vMurInfo").textContent = cles.length + " images clés"; $("vMur").disabled = cles.length < 2;
+      $("vMur").onclick = async () => {
+        if (occupe) return; occupe = true; const l = [];
+        for (const k of cles) { await allerA(v, k.t); const b = await createImageBitmap(v).catch(() => null); if (b) l.push({ src: b, w: b.width, h: b.height, nom: f.name + " à " + k.t.toFixed(1) + " s" }); }
+        $("panneau").hidden = true; URL.revokeObjectURL(url); assemblerPhotos(l);
+      };
+    } catch (e) { console.warn(e); $("vInfo").textContent = "Choisis l'image au curseur (analyse impossible sur ce téléphone)."; }
+    occupe = false;
+  };
+  c.oninput = () => { if (!occupe) aller(v.duration * c.value / 1000); };
+  $("vMoins").onclick = () => { if (!occupe) aller(v.currentTime - 1 / 30); }; $("vPlus").onclick = () => { if (!occupe) aller(v.currentTime + 1 / 30); };
+  $("vOk").onclick = () => { if (occupe) return dire("Une seconde, j'analyse encore la vidéo."); if (!v.videoWidth) return dire("La vidéo n'est pas encore prête, réessaie dans une seconde.");
+    const ts = v.currentTime; demarrer(v, v.videoWidth, v.videoHeight, f.name + " à " + ts.toFixed(1) + " s");
+    setTimeout(() => { URL.revokeObjectURL(url); }, 4000); };
   v.onerror = () => { $("panneau").hidden = true; dire("Je n'arrive pas à lire cette vidéo sur ce téléphone."); };
 }
 
@@ -433,7 +503,7 @@ function fusionner(seg, m) {
 function majEchelle() {
   const c = R.lignes.filter(l => l.cote > 0);
   R.sx = R.sy = null; R.aniso = false;
-  if (!c.length) return;
+  if (!c.length) { if (R.mire && R.mire.mpp) R.sx = R.sy = R.mire.mpp; return; }
   if (c.length >= 2 && R.redresse) {
     // deux cotes de directions différentes : échelle horizontale et verticale séparées (corrige l'écrasement de la photo)
     let best = null;
@@ -451,6 +521,122 @@ function majEchelle() {
 }
 const metres = l => R.sx ? Math.hypot((l.x2 - l.x1) * R.sx, (l.y2 - l.y1) * R.sy) : null;
 function fmt(m) { return m == null ? "—" : (m < 1 ? (m * 100).toFixed(1).replace(".", ",") + " cm" : m.toFixed(2).replace(".", ",") + " m"); }
+// ============================================================ mire imprimée (idée reprise de Phone2CAD, Apache-2.0 :
+// des marqueurs ArUco à position connue donnent l'échelle et la perspective sans rien toucher) — 30/11/2026
+// Mire A4 portrait, 4 marqueurs DICT_4X4_50 de 70 mm (id 0 haut gauche, 1 haut droite, 2 bas droite, 3 bas gauche),
+// coordonnées en mm depuis le coin haut gauche de la feuille, sur le plan du mur.
+const MIRE = { cote: 70, marqueurs: { 0: [12, 12], 1: [128, 12], 2: [128, 215], 3: [12, 215] } };
+function mireRegle() { try { const v = parseFloat(localStorage.getItem("mire_regle_mm")); return v > 80 && v < 120 ? v : null; } catch (e) { return null; } }
+function mireCoins(id) { const o = id >= 0 && id < 8 ? MIRE.marqueurs[id % 4] : null; if (!o) return null;   // id 0-3 : mire A, 4-7 : mire B
+  const f = (mireRegle() || 100) / 100, c = MIRE.cote;
+  return [[o[0], o[1]], [o[0] + c, o[1]], [o[0] + c, o[1] + c], [o[0], o[1] + c]].map(([x, y]) => [x * f, y * f]); }
+function nettete(cv, gray) {                                       // variance du laplacien au centre (Phone2CAD) sur une image de 800 px
+  const k = 800 / Math.max(gray.cols, gray.rows), p = new cv.Mat(), lap = new cv.Mat(), m = new cv.Mat(), s = new cv.Mat();
+  cv.resize(gray, p, new cv.Size(Math.round(gray.cols * k), Math.round(gray.rows * k)), 0, 0, cv.INTER_AREA);
+  const roi = p.roi(new cv.Rect(p.cols >> 2, p.rows >> 2, p.cols >> 1, p.rows >> 1));
+  cv.Laplacian(roi, lap, cv.CV_32F); cv.meanStdDev(lap, m, s); const v = s.doubleAt(0, 0) ** 2, lum = cv.mean(roi)[0] / 255;
+  roi.delete(); p.delete(); lap.delete(); m.delete(); s.delete(); return { nette: v, lumiere: lum };
+}
+function detecteurMire(cv) {                                        // détecteur ArUco réglé pour la mire (gardé en mémoire)
+  if (detecteurMire.d) return detecteurMire.d;
+  const par = new cv.aruco_DetectorParameters();
+  par.cornerRefinementMethod = 1; par.cornerRefinementWinSize = 7; par.cornerRefinementMaxIterations = 50; par.cornerRefinementMinAccuracy = 0.01;   // coins au dixième de pixel
+  par.adaptiveThreshWinSizeMax = 53; par.minMarkerPerimeterRate = 0.01;                                          // petites mires lointaines
+  return detecteurMire.d = new cv.aruco_ArucoDetector(cv.getPredefinedDictionary(cv.DICT_4X4_50), par, new cv.aruco_RefineParameters(10, 3, true));
+}
+function marqueurs(cv, gray, k) {                                    // marqueurs des mires vus dans une image grise réduite de k : coins en pixels d'origine
+  // renvoie la feuille la mieux vue (obj, pix, ids… en mm de cette feuille), toutes les feuilles (tous) et tous les carrés (quads)
+  const coins = new cv.MatVector(), ids = new cv.Mat(), rej = new cv.MatVector(), F = {}, quads = [];
+  try {
+    detecteurMire(cv).detectMarkers(gray, coins, ids, rej);
+    for (let i = 0; i < ids.rows * ids.cols; i++) {
+      const id = ids.data32S[i], wc = mireCoins(id), gr = id >> 2; if (!wc) continue;
+      const f = F[gr] || (F[gr] = { groupe: gr, obj: [], pix: [], ids: [], quads: [], cotePx: 0 }); if (f.ids.includes(id)) continue;
+      const c = coins.get(i), d = Array.from(c.data32F).map(v => v / k); c.delete();
+      for (let q = 0; q < 4; q++) { f.obj.push(wc[q][0], wc[q][1]); f.pix.push(d[2 * q], d[2 * q + 1]); }
+      f.cotePx += (Math.hypot(d[2] - d[0], d[3] - d[1]) + Math.hypot(d[4] - d[2], d[5] - d[3]) + Math.hypot(d[6] - d[4], d[7] - d[5]) + Math.hypot(d[0] - d[6], d[1] - d[7])) / 4;
+      f.ids.push(id); f.quads.push(d); quads.push(d);
+    }
+  } finally { coins.delete(); ids.delete(); rej.delete(); }
+  const tous = Object.values(F); tous.forEach(f => { f.cotePx /= f.ids.length; f.n = f.ids.length; });
+  const m = tous.reduce((a, b) => !a || b.n * b.cotePx > a.n * a.cotePx ? b : a, null);
+  if (!m) return { n: 0, ids: [], obj: [], pix: [], quads, cotePx: 0, tous, groupe: -1 };
+  return { n: m.n, ids: m.ids, obj: m.obj, pix: m.pix, quads, cotePx: m.cotePx, groupe: m.groupe, tous };
+}
+async function mireAppliquer(source, w, h) {
+  try { await chargerOpenCV(); } catch (e) { return null; }
+  const cv = window.cv; if (!cv || !cv.aruco_ArucoDetector) return null;
+  const kd = Math.min(1, 3200 / Math.max(w, h)), cnv = document.createElement("canvas");
+  cnv.width = Math.round(w * kd); cnv.height = Math.round(h * kd); cnv.getContext("2d").drawImage(source, 0, 0, cnv.width, cnv.height);
+  const garde = [], g = x => (garde.push(x), x);
+  try {
+    const src = g(cv.imread(cnv)), gray = g(new cv.Mat()); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    const q = nettete(cv, gray);
+    const mk = marqueurs(cv, gray, 1), obj = mk.obj, pix = mk.pix, n = mk.n, vus = mk.ids; let cotePx = mk.cotePx;
+    if (!n) return { trouve: false, qualite: q };
+    const P = g(cv.matFromArray(pix.length / 2, 1, cv.CV_32FC2, pix)), O = g(cv.matFromArray(obj.length / 2, 1, cv.CV_32FC2, obj));
+    const Hm = g(cv.findHomography(P, O, 0)); if (Hm.empty()) return { trouve: false, qualite: q };
+    const H = Array.from(Hm.data64F), ap = (M, x, y) => { const z = M[6] * x + M[7] * y + M[8]; return [(M[0] * x + M[1] * y + M[2]) / z, (M[3] * x + M[4] * y + M[5]) / z, z]; };
+    let se = 0; for (let i = 0; i < pix.length / 2; i++) { const [x, y] = ap(H, pix[2 * i], pix[2 * i + 1]); se += (x - obj[2 * i]) ** 2 + (y - obj[2 * i + 1]) ** 2; }
+    const rmsMm = Math.sqrt(se / (pix.length / 2));
+    // signe du dénominateur du côté de la mire : les points de l'image « derrière l'horizon » sont écartés
+    const sgn = Math.sign(ap(H, pix[0], pix[1])[2]);
+    let xs = [], ys = [];
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const [x, y, z] = ap(H, cnv.width * i / 12, cnv.height * j / 12); if (Math.sign(z) === sgn && Math.abs(z) > 1e-9) { xs.push(x); ys.push(y); } }
+    // l'image doit garder sa verticale : on tourne de 0, 90, 180 ou 270° pour que le haut de la photo reste en haut
+    const a1 = ap(H, cnv.width / 2, cnv.height * 0.45), a2 = ap(H, cnv.width / 2, cnv.height * 0.55);
+    const ang = Math.atan2(a2[1] - a1[1], a2[0] - a1[0]), quart = Math.round((Math.PI / 2 - ang) / (Math.PI / 2));
+    const th = quart * Math.PI / 2, co = Math.round(Math.cos(th)), si = Math.round(Math.sin(th));
+    const rot = (x, y) => [co * x - si * y, si * x + co * y];
+    const pts = xs.map((x, i) => rot(x, ys[i])), cx = obj.reduce((t, v, i) => t + (i % 2 ? 0 : v), 0) / (obj.length / 2), cy = obj.reduce((t, v, i) => t + (i % 2 ? v : 0), 0) / (obj.length / 2);
+    const [mx, my] = rot(cx, cy), LIM = 20000;                         // au plus 20 m de chaque côté de la mire
+    const X = pts.map(p => Math.max(mx - LIM, Math.min(mx + LIM, p[0]))), Y = pts.map(p => Math.max(my - LIM, Math.min(my + LIM, p[1])));
+    const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    const bw = x1 - x0, bh = y1 - y0; if (!(bw > 50 && bh > 50)) return { trouve: false, qualite: q };
+    const s = Math.min(1800 / bw, 1800 / bh), W = Math.max(50, Math.round(bw * s)), Ht = Math.max(50, Math.round(bh * s));
+    // A = échelle · translation · rotation · H  (pixels de la photo -> pixels de l'image redressée)
+    const Rm = [co, -si, 0, si, co, 0, 0, 0, 1], T = [s, 0, -s * x0, 0, s, -s * y0, 0, 0, 1];
+    const mul = (A, B) => { const C = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C.push(A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c]); return C; };
+    const A = mul(T, mul(Rm, H)), Am = g(cv.matFromArray(3, 3, cv.CV_64F, A)), dst = g(new cv.Mat());
+    cv.warpPerspective(src, dst, Am, new cv.Size(W, Ht), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(10, 28, 19, 255));
+    const out = document.createElement("canvas"); out.width = W; out.height = Ht; cv.imshow(out, dst);
+    // incertitude relative de l'échelle : précision des coins (≈ 0,5 px), étendue de la mire, écart des coins, impression
+    const span = n > 1 ? Math.max(...obj.filter((v, i) => i % 2 === 0)) - Math.min(...obj.filter((v, i) => i % 2 === 0)) : MIRE.cote;
+    const relDet = Math.sqrt(2) * 0.5 * (MIRE.cote / cotePx) / span / Math.sqrt(n), relRms = n > 1 ? rmsMm / span : 0, relImp = mireRegle() ? 0.003 : 0.015;
+    const rel = Math.sqrt(relDet ** 2 + relRms ** 2 + relImp ** 2);
+    const [ox, oy] = [(mx - x0) * s, (my - y0) * s];
+    const Ak = A.map((v, i) => i % 3 < 2 ? v * kd : v);
+    // incertitude par tirages (Monte-Carlo) : coins bougés de ±0,45 px, homographie refaite ; chaque tirage donne une
+    // transformation « image redressée -> image redressée perturbée » ; l'écart des longueurs entre tirages = le ±
+    const inv = M => { const [a, b, c, d, e, f, g2, h, i] = M, A2 = e * i - f * h, B2 = -(d * i - f * g2), C2 = d * h - e * g2, det = a * A2 + b * B2 + c * C2;
+      return [A2 / det, -(b * i - c * h) / det, (b * f - c * e) / det, B2 / det, (a * i - c * g2) / det, -(a * f - c * d) / det, C2 / det, -(a * h - b * g2) / det, (a * e - b * d) / det]; };
+    const Ainv = inv(A), tirages = []; let graine = 12345; const alea = () => (graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const gauss = () => Math.sqrt(-2 * Math.log(alea() + 1e-12)) * Math.cos(2 * Math.PI * alea());
+    for (let t = 0; t < 30; t++) {
+      const pp = pix.map(v => v + 0.45 * gauss()), Pt = cv.matFromArray(pp.length / 2, 1, cv.CV_32FC2, pp), Ht = cv.findHomography(Pt, O, 0);
+      if (!Ht.empty()) tirages.push(mul(mul(T, mul(Rm, Array.from(Ht.data64F))), Ainv).map(v => +v.toPrecision(7)));
+      Pt.delete(); Ht.delete();
+    }              // pour un point de la photo d'origine (non réduite)
+    return { trouve: true, canvas: out, mpp: 1 / (s * 1000), qualite: q, A: Ak,
+             mire: { n, ids: vus, rel, relImp, relCoin: 0.25 / cotePx, rmsMm: +rmsMm.toFixed(2), cotePx: Math.round(cotePx / kd), centre: [ox, oy], span: span * s, etalonnee: !!mireRegle(), tirages } };
+  } catch (e) { console.warn("mire", e); return null; }
+  finally { for (const x of garde) try { x.delete(); } catch (e) {} }
+}
+function sigmaMire(l, mire, mpp) {                                    // écart-type (m) d'une longueur mesurée grâce à la mire
+  const m = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) * mpp, T = mire.tirages || [];
+  const ap = (M, x, y) => { const z = M[6] * x + M[7] * y + M[8]; return [(M[0] * x + M[1] * y + M[2]) / z, (M[3] * x + M[4] * y + M[5]) / z]; };
+  let sg = 0;
+  const Z = mire.zones, zone = (x, y) => { if (Z) for (let i = Z.length - 1; i >= 0; i--) if (dansPoly(x, y, Z[i].poly)) return Z[i].Z; return T; };
+  const Ta = zone(l.x1, l.y1), Tb = zone(l.x2, l.y2);                 // assemblage : chaque bout suit les tirages de sa photo
+  if (T.length > 5) { const L = Ta.map((M, t) => { const a = ap(M, l.x1, l.y1), b = ap(Tb[t] || M, l.x2, l.y2); return Math.hypot(b[0] - a[0], b[1] - a[1]) * mpp; });
+    const moy = L.reduce((t, v) => t + v, 0) / L.length; sg = Math.sqrt(L.reduce((t, v) => t + (v - moy) ** 2, 0) / (L.length - 1)); }
+  else sg = m * (mire.rel || 0.02);
+  return Math.sqrt(sg ** 2 + (m * (mire.relImp || 0.015)) ** 2 + (m * (mire.relCoin || 0)) ** 2);   // + biais possible des coins sur de petits carrés (¼ px)
+}
+function pm(l) {                                                     // « ± » (environ 95 % de chances) d'une longueur mesurée grâce à la mire
+  if (!R || !R.mire || !R.sx || R.lignes.some(x => x.cote)) return "";
+  return " ± " + fmt(Math.max(0.001, 2 * sigmaMire(l, R.mire, R.sx)));
+}
 function lireCote(t) {
   const m = String(t).replace(/\s/g, "").replace(",", ".").match(/^(\d+(?:\.\d+)?)(mm|cm|m)?$/i); if (!m) return null;
   let v = parseFloat(m[1]); const u = (m[2] || "").toLowerCase();
@@ -696,7 +882,7 @@ function ouvrirFiche() {
   $("fiche").hidden = false; $("outils").hidden = true;
   const deg = Math.round(angle(l) * 180 / Math.PI), dir = (deg < 15 || deg > 165) ? "horizontale" : (deg > 75 && deg < 105) ? "verticale" : "en biais";
   $("fEtiq").textContent = (l.nom ? l.nom[0].toUpperCase() + l.nom.slice(1) : "Ligne " + dir) + (l.cote ? " · cotée" : "");
-  $("fMesure").textContent = l.cote ? fmt(l.cote) : R.sx ? (R.redresse ? "" : "≈ ") + fmt(metres(l)) : "à coter";
+  $("fMesure").textContent = l.cote ? fmt(l.cote) : R.sx ? (R.redresse ? "" : "≈ ") + fmt(metres(l)) + pm(l) : "à coter";
   $("fCote").value = l.cote ? String(l.cote).replace(".", ",") : "";
 }
 function fermerFiche() { $("fiche").hidden = true; $("outils").hidden = !R; sel = -1; actifBout = 0; majPad(); dessiner(); }
@@ -766,8 +952,8 @@ $("bTracer").onclick = () => { fermerFiche(); mode = mode === "tracer" ? "lignes
 $("bLignes").onclick = () => panneauLignes();
 $("bExport").onclick = () => panneauExport();
 $("bMes").onclick = $("bMenu").onclick = () => panneauMenu();
-$("mVideo").onclick = () => dire("Le <b>relevé vidéo</b> arrive à l'étape 3 : on le prépare après tes essais du mode photo.");
-$("mPhoto").onclick = () => dire("Mode photo.");
+$("mVideo").onclick = () => { $("mVideo").classList.add("actif"); $("mPhoto").classList.remove("actif"); dire("Mode vidéo : <b>filme le mur</b> en te déplaçant doucement, la mire bien visible au début. Je choisis les meilleures images."); $("filmer").click(); };
+$("mPhoto").onclick = () => { $("mPhoto").classList.add("actif"); $("mVideo").classList.remove("actif"); dire("Mode photo."); };
 
 // ============================================================ vue 3D : la façade en volume, à faire tourner au doigt
 function chargerThree() { return new Promise((ok, ko) => { if (window.THREE) return ok(); const s = document.createElement("script"); s.src = SRC_THREE; s.onload = ok; s.onerror = () => ko(new Error("three.min.js introuvable")); document.head.appendChild(s); }); }
@@ -832,18 +1018,438 @@ async function ouvrir3D() {
   };
 })();
 
+// ============================================================ viseur guidé en direct (idées Phone2CAD : netteté, lumière, reflets, mire, recul) — 30/11/2026
+const VIS = { flux: null, actif: false, serie: [], modeSerie: false, auto: false, bons: 0, prec: null, minute: null, occupe: false, dernier: null };
+function viseurPossible() { return !BOITE && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+function toile(src, k, w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c; }
+function analyserCadre(src, w, h, avecVignette) {
+  // une image du viseur (ou d'une vidéo) : netteté, lumière, reflets, mouvement, mire (nombre, taille, de face ou de biais)
+  const cv = window.cv, k = Math.min(1, 1280 / Math.max(w, h)), c = toile(src, k, w, h);
+  const m = cv.imread(c), gray = new cv.Mat(), b = new cv.Mat(), pt = new cv.Mat();
+  try {
+    cv.cvtColor(m, gray, cv.COLOR_RGBA2GRAY);
+    const q = nettete(cv, gray);
+    // finesse : part des détails fins (400 px contre 200 px, le bruit du capteur s'efface) ; une image floue n'en a presque plus, quel que soit le mur
+    const vl = w => { const z = new cv.Mat(), l = new cv.Mat(), a = new cv.Mat(), sd = new cv.Mat(); cv.resize(gray, z, new cv.Size(w, Math.max(2, Math.round(w * gray.rows / gray.cols))), 0, 0, cv.INTER_AREA);
+      cv.Laplacian(z, l, cv.CV_32F); cv.meanStdDev(l, a, sd); const v = sd.doubleAt(0, 0) ** 2; [z, l, a, sd].forEach(x => x.delete()); return v; };
+    const finesse = vl(400) / Math.max(1e-6, vl(200));
+    const roi = gray.roi(new cv.Rect(Math.round(gray.cols * .2), Math.round(gray.rows * .2), Math.round(gray.cols * .6), Math.round(gray.rows * .6)));
+    const mk = marqueurs(cv, gray, k);
+    // reflets : zones « brûlées » au centre, sans compter la feuille blanche de la mire
+    const msq = new cv.Mat.zeros(gray.rows, gray.cols, cv.CV_8U);
+    if (mk.n >= 1) { const Hm = (() => { const a = cv.matFromArray(mk.obj.length / 2, 1, cv.CV_32FC2, mk.obj), b2 = cv.matFromArray(mk.pix.length / 2, 1, cv.CV_32FC2, mk.pix.map(v => v * k)), H = cv.findHomography(a, b2, 0), r = H.empty() ? null : Array.from(H.data64F); a.delete(); b2.delete(); H.delete(); return r; })();
+      if (Hm) { const f = (mireRegle() || 100) / 100, fe = [[-15, -15], [225, -15], [225, 312], [-15, 312]].map(([x, y]) => ap3(Hm, x * f, y * f)), pv = new cv.MatVector(), pm = cv.matFromArray(4, 1, cv.CV_32SC2, fe.flatMap(q => [Math.round(q[0]), Math.round(q[1])]));
+        pv.push_back(pm); cv.fillPoly(msq, pv, new cv.Scalar(255)); pv.delete(); pm.delete(); } }
+    const r0 = new cv.Rect(Math.round(gray.cols * .2), Math.round(gray.rows * .2), Math.round(gray.cols * .6), Math.round(gray.rows * .6)), mr = msq.roi(r0);
+    cv.threshold(roi, b, 249, 255, cv.THRESH_BINARY); cv.subtract(b, mr, b); const reflets = cv.countNonZero(b) / (roi.rows * roi.cols - cv.countNonZero(mr)); roi.delete(); mr.delete(); msq.delete();
+    cv.resize(gray, pt, new cv.Size(48, 36), 0, 0, cv.INTER_AREA); const vign = Array.from(pt.data);
+    // netteté mesurée sur les marqueurs de la mire (noir et blanc francs), ramenés à 48 px de côté : indépendante du mur
+    let netteMire = null;
+    if (mk.n) { const xs = mk.quads.flatMap(d => d.filter((v, i) => i % 2 === 0)).map(v => v * k), ys = mk.quads.flatMap(d => d.filter((v, i) => i % 2)).map(v => v * k);
+      const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys))), x1 = Math.min(gray.cols, Math.ceil(Math.max(...xs))), y1 = Math.min(gray.rows, Math.ceil(Math.max(...ys)));
+      if (x1 - x0 > 8 && y1 - y0 > 8) { const z = gray.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0)), e = 48 / (mk.cotePx * k), zz = new cv.Mat(), lp = new cv.Mat(), mo = new cv.Mat(), sd = new cv.Mat();
+        cv.resize(z, zz, new cv.Size(Math.max(8, Math.round(z.cols * e)), Math.max(8, Math.round(z.rows * e))), 0, 0, e < 1 ? cv.INTER_AREA : cv.INTER_LINEAR);
+        cv.Laplacian(zz, lp, cv.CV_32F); cv.meanStdDev(lp, mo, sd); netteMire = sd.doubleAt(0, 0) ** 2; [z, zz, lp, mo, sd].forEach(x => x.delete()); } }
+    let oblique = 1;
+    for (const d of mk.quads) { const L = [0, 1, 2, 3].map(i => Math.hypot(d[2 * ((i + 1) % 4)] - d[2 * i], d[2 * ((i + 1) % 4) + 1] - d[2 * i + 1]));
+      const asp = (L[0] + L[2]) / (L[1] + L[3]); oblique = Math.max(oblique, asp, 1 / asp); }   // carré vu de biais : aplati d'environ cos(angle)
+    return { nette: q.nette, netteMire, finesse, lumiere: q.lumiere, reflets, vign: avecVignette === false ? null : vign, mire: { n: mk.n, groupe: mk.groupe, cote: mk.cotePx, coteRel: mk.cotePx / Math.max(w, h), oblique, quads: mk.quads } };
+  } finally { m.delete(); gray.delete(); b.delete(); pt.delete(); }
+}
+function bouge(a, b) { if (!a || !b) return 0; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; }
+const SEUIL_MIRE = [300, 160];                                       // netteté des marqueurs : bonne / passable (réglée sur les essais)
+function guidage(a, mouvement) {
+  // verdict pour Charly : puces (ok / moyen / mal) et une seule consigne, la plus utile d'abord
+  const P = [], pc = (nom, etat, txt) => P.push({ nom, etat, txt });
+  const nette = a.netteMire != null ? (a.netteMire >= SEUIL_MIRE[0] ? "ok" : a.netteMire >= SEUIL_MIRE[1] ? "moyen" : "mal") : (a.finesse >= 0.3 ? "ok" : a.finesse >= 0.22 ? "moyen" : "mal");
+  const lum = a.lumiere >= 0.2 ? "ok" : a.lumiere >= 0.12 ? "moyen" : "mal";
+  const ref = a.reflets <= 0.01 ? "ok" : a.reflets <= 0.025 ? "moyen" : "mal";
+  const imm = mouvement <= 4 ? "ok" : mouvement <= 9 ? "moyen" : "mal";
+  pc("Netteté", nette, nette === "ok" ? "nette" : "floue"); pc("Lumière", lum, lum === "ok" ? "bonne" : "faible");
+  pc("Reflets", ref, ref === "ok" ? "aucun" : "reflets"); pc("Stable", imm, imm === "ok" ? "oui" : "bouge");
+  const mi = a.mire; let mire = "neutre", face = "neutre";
+  if (mi.n) { mire = mi.n >= 3 && mi.coteRel >= 0.012 ? "ok" : "moyen"; face = mi.oblique <= 1.25 ? "ok" : mi.oblique <= 1.45 ? "moyen" : "mal"; }
+  pc("Mire", mire, mi.n ? mi.n + "/4" : "non vue"); if (mi.n) pc("De face", face, face === "ok" ? "oui" : "de biais");
+  let msg, etat;
+  if (lum === "mal") msg = "Trop sombre : cherche plus de lumière ou allume la lampe.";
+  else if (imm === "mal") msg = "Tiens le téléphone immobile.";
+  else if (mi.n && mi.coteRel < 0.012) msg = "Approche-toi : la mire est trop petite sur l'image.";
+  else if (nette === "mal") msg = "Image floue : attends la mise au point, ou recule un peu.";
+  else if (ref === "mal") msg = "Reflet sur le mur ou la mire : décale-toi un peu sur le côté.";
+  else if (mi.n && face === "mal") msg = "Mets-toi plus en face du mur.";
+  else if (mi.n && mi.n < 3) msg = `Mire vue en partie (${mi.n}/4) : évite qu'un reflet ou une ombre la cache.`;
+  const pire = P.some(p => p.etat === "mal") ? "mal" : P.some(p => p.etat === "moyen") ? "moyen" : "ok";
+  if (!msg) msg = pire === "ok" ? (mi.n ? "Prêt : mire vue, l'échelle sera automatique ✓" : "Prêt ✓ (sans mire, il faudra donner une cote)") : "Presque prêt : tiens bon une seconde.";
+  etat = pire === "mal" ? "mal" : pire;
+  return { puces: P, msg, etat };
+}
+async function ouvrirViseur(serie) {
+  if (!viseurPossible()) return serie ? $("plusieurs").click() : $("fichier").click();
+  let flux;
+  try { flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 3264 }, height: { ideal: 2448 } } }); }
+  catch (e) { dire("Pas d'accès direct à la caméra ici : j'ouvre l'appareil photo du téléphone."); return serie ? $("plusieurs").click() : $("fichier").click(); }
+  Object.assign(VIS, { flux, actif: true, serie: [], modeSerie: !!serie, bons: 0, prec: null, dernier: null });
+  const v = $("visVideo"); v.srcObject = flux; $("viseur").hidden = false; majSerie();
+  $("visMsg").textContent = "Je prépare le guidage…";
+  try { await v.play(); } catch (e) {}
+  chargerOpenCV().catch(() => { $("visMsg").textContent = "Guidage indisponible : tu peux quand même déclencher."; });
+  boucleViseur();
+}
+function fermerViseur() { VIS.actif = false; clearTimeout(VIS.minute); if (VIS.flux) VIS.flux.getTracks().forEach(t => t.stop()); VIS.flux = null; $("visVideo").srcObject = null; $("viseur").hidden = true; }
+function majSerie() {
+  $("visFin").hidden = !VIS.modeSerie; $("visNatif").hidden = VIS.modeSerie;
+  $("visFin").textContent = `🧩 Assembler (${VIS.serie.length})`; $("visFin").disabled = VIS.serie.length < 1;
+}
+function boucleViseur() {
+  if (!VIS.actif) return;
+  const v = $("visVideo"), t0 = performance.now();
+  if (v.videoWidth && cv_.pret && !VIS.occupe) {
+    try {
+      const a = analyserCadre(v, v.videoWidth, v.videoHeight), mv = bouge(a.vign, VIS.prec); VIS.prec = a.vign;
+      const gd = guidage(a, mv); VIS.dernier = { a, gd };
+      if (VIS.modeSerie && VIS.serie.length) gd.msg += " · Photo " + (VIS.serie.length + 1) + " : garde au moins un tiers en commun avec la précédente.";
+      afficherGuidage(a, gd, v);
+      VIS.bons = gd.etat === "ok" ? VIS.bons + 1 : 0;
+      if (VIS.auto && VIS.bons >= 4 && !VIS.modeSerie) { VIS.bons = 0; declencher(); }
+      if (VIS.auto && VIS.modeSerie && VIS.serie.length < 10) {      // série en auto : une image clé dès que c'est net, stable, et qu'on s'est déplacé (Phone2CAD)
+        const et = n => (gd.puces.find(p => p.nom === n) || {}).etat, ecart = bouge(a.vign, VIS.vignPrise);
+        if ((et("Netteté") === "ok" || a.finesse >= 0.3) && et("Lumière") !== "mal" && (!VIS.serie.length || (Date.now() - VIS.tPrise > 1200 && ecart > 10))) declencher();
+      }
+    } catch (e) { console.warn("viseur", e); }
+  }
+  VIS.minute = setTimeout(boucleViseur, Math.max(50, 230 - (performance.now() - t0)));
+}
+function afficherGuidage(a, gd, v) {
+  $("visPuces").innerHTML = gd.puces.map(p => `<span class="puce ${p.etat}">${p.nom} : ${p.txt}</span>`).join("");
+  $("visMsg").textContent = gd.msg; $("visDeclic").className = gd.etat === "ok" ? "pret" : gd.etat === "moyen" ? "moyen" : "";
+  const c = $("visCalque"), r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d;
+  const x = c.getContext("2d"), s = Math.min(c.width / v.videoWidth, c.height / v.videoHeight), ox = (c.width - v.videoWidth * s) / 2, oy = (c.height - v.videoHeight * s) / 2;
+  x.lineWidth = 3 * d; x.strokeStyle = "rgba(255,255,255,.35)"; x.setLineDash([10 * d, 8 * d]);
+  x.strokeRect(ox + v.videoWidth * s * .2, oy + v.videoHeight * s * .2, v.videoWidth * s * .6, v.videoHeight * s * .6); x.setLineDash([]);
+  x.strokeStyle = a.mire.oblique > 1.45 ? "#e8794c" : a.mire.oblique > 1.25 ? "#e8b44c" : "#7fc79a"; x.lineWidth = 4 * d;
+  for (const q of a.mire.quads) { x.beginPath(); for (let i = 0; i < 4; i++) x[i ? "lineTo" : "moveTo"](ox + q[2 * i] * s, oy + q[2 * i + 1] * s); x.closePath(); x.stroke(); }
+}
+async function declencher() {
+  if (VIS.occupe || !VIS.flux) return; VIS.occupe = true;
+  const v = $("visVideo"); let bmp = null;
+  if (VIS.dernier) VIS.vignPrise = VIS.dernier.a.vign; VIS.tPrise = Date.now();
+  $("visFlash").style.opacity = 0.8; setTimeout(() => $("visFlash").style.opacity = 0, 180);
+  try { if (window.ImageCapture) { const ic = new ImageCapture(VIS.flux.getVideoTracks()[0]); bmp = await createImageBitmap(await ic.takePhoto()); } } catch (e) { bmp = null; }
+  if (!bmp) try { bmp = await createImageBitmap(v); } catch (e) { bmp = null; }
+  VIS.occupe = false;
+  if (!bmp) return dire("La photo n'a pas pu être prise, réessaie.");
+  if (VIS.modeSerie) { VIS.serie.push({ src: bmp, w: bmp.width, h: bmp.height, nom: "photo " + (VIS.serie.length + 1) }); majSerie(); return; }
+  fermerViseur(); demarrer(bmp, bmp.width, bmp.height, "viseur");
+}
+
+// ============================================================ vidéo : la meilleure image toute seule, ou tout le mur assemblé (images clés, Phone2CAD)
+function allerA(v, t) { return new Promise(ok => { let fait = false; const f = () => { if (fait) return; fait = true; v.removeEventListener("seeked", f); ok(); };
+  v.addEventListener("seeked", f); v.currentTime = Math.max(0, isFinite(v.duration) ? Math.min(v.duration - 0.04, t) : t); setTimeout(f, 2500); }); }
+function noteImage(a) {
+  let s = Math.log(1 + a.nette);
+  if (a.mire.n) s += 2 + 0.4 * a.mire.n + Math.min(1, a.mire.coteRel / 0.03) - (a.mire.oblique > 1.45 ? 1 : 0) + (a.netteMire != null ? Math.log(1 + a.netteMire) - 6 : 0);
+  if (a.lumiere < 0.12) s -= 2; if (a.reflets > 0.03) s -= 1.5;
+  return s;
+}
+async function dureeVideo(v) {
+  // certaines vidéos ne donnent pas leur durée tout de suite : on va au bout pour la connaître
+  if (isFinite(v.duration) && v.duration > 0) return v.duration;
+  await new Promise(ok => { const f = () => { if (isFinite(v.duration)) { v.removeEventListener("durationchange", f); ok(); } }; v.addEventListener("durationchange", f); v.currentTime = 1e7; setTimeout(ok, 4000); });
+  await allerA(v, 0); return isFinite(v.duration) ? v.duration : 0;
+}
+async function scruterVideo(v, progres) {
+  // passe la vidéo en revue (≈ 4 images par seconde, au plus 60), puis affine autour de la meilleure au 1/30 s
+  await chargerOpenCV(); const d = await dureeVideo(v), N = Math.max(8, Math.min(60, Math.round(d * 4))), vus = [];
+  for (let i = 0; i < N; i++) {
+    const t = 0.05 + (d - 0.1) * i / (N - 1); await allerA(v, t);
+    const a = analyserCadre(v, v.videoWidth, v.videoHeight); vus.push({ t: v.currentTime, a, note: noteImage(a) });
+    progres && progres(i + 1, N + 14);
+  }
+  const meil = vus.reduce((x, y) => y.note > x.note ? y : x);
+  for (let j = -7; j <= 7; j++) { if (!j) continue; const t = meil.t + j / 30; if (t < 0 || t > d) continue; await allerA(v, t);
+    const a = analyserCadre(v, v.videoWidth, v.videoHeight); vus.push({ t: v.currentTime, a, note: noteImage(a) }); progres && progres(N + 7 + j + (j < 0 ? 1 : 0), N + 14); }
+  vus.sort((x, y) => x.t - y.t);
+  return vus;
+}
+function imagesCles(vus, d) {
+  // une image nette par tranche de la vidéo (environ toutes les 1,6 s), plus la meilleure image de chaque mire (A, B)
+  const nb = Math.max(3, Math.min(10, Math.round(d / 1.6))), cles = [];
+  for (let i = 0; i < nb; i++) { const t0 = d * i / nb, t1 = d * (i + 1) / nb, tr = vus.filter(x => x.t >= t0 && x.t < t1 && x.a.lumiere >= 0.08);
+    if (tr.length) cles.push(tr.reduce((x, y) => y.a.nette > x.a.nette ? y : x)); }
+  const groupes = [...new Set(vus.filter(x => x.a.mire.n).map(x => x.a.mire.groupe))];
+  for (const g of groupes) { const mi = vus.filter(x => x.a.mire.n && x.a.mire.groupe === g).sort((x, y) => y.note - x.note)[0];
+    if (mi && !cles.some(c => Math.abs(c.t - mi.t) < 0.3)) cles.push(mi); }
+  return cles.sort((x, y) => x.t - y.t);
+}
+
+// ============================================================ plusieurs photos d'un grand mur : assemblage à plat et à l'échelle
+// La mire (sur une des photos) donne l'échelle ; les autres photos s'y raccrochent par leurs points communs (ORB + RANSAC).
+// Le ± tient compte de la mire ET de chaque raccord (tirages : coins de la mire bougés, points communs ré-échantillonnés).
+function mul3(A, B) { const C = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C.push(A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c]); return C; }
+function inv3(M) { const [a, b, c, d, e, f, g2, h, i] = M, A2 = e * i - f * h, B2 = -(d * i - f * g2), C2 = d * h - e * g2, det = a * A2 + b * B2 + c * C2;
+  return [A2 / det, -(b * i - c * h) / det, (b * f - c * e) / det, B2 / det, (a * i - c * g2) / det, -(a * f - c * d) / det, C2 / det, -(a * h - b * g2) / det, (a * e - b * d) / det]; }
+function ap3(M, x, y) { const z = M[6] * x + M[7] * y + M[8]; return [(M[0] * x + M[1] * y + M[2]) / z, (M[3] * x + M[4] * y + M[5]) / z, z]; }
+function dansPoly(x, y, P) { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j];
+  if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d; } return d; }
+function enveloppe(pts) { const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], hi = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1)); }
+const pause = () => new Promise(r => setTimeout(r, 0));
+function poseMires(obs, G0, ancre) {
+  // obs : [{g, q:[x,y] (px de la photo de référence), o:[x,y] (mm sur la feuille g)}] ; la feuille « ancre » fixe le repère.
+  // Les autres feuilles (mire B…) sont posées n'importe où sur le mur : on cherche leur place (rotation + décalage) et
+  // l'homographie G (px de référence -> mm du mur) qui va le mieux avec toutes les feuilles à la fois.
+  const cv = window.cv, groupes = [...new Set(obs.map(o => o.g))], poses = {};
+  const fitH = (Q, O) => { const a = cv.matFromArray(Q.length, 1, cv.CV_32FC2, Q.flat()), b = cv.matFromArray(O.length, 1, cv.CV_32FC2, O.flat()), H = cv.findHomography(a, b, 0);
+    const r = H.empty() ? null : Array.from(H.data64F); a.delete(); b.delete(); H.delete(); return r; };
+  let G = G0 || fitH(obs.filter(o => o.g === ancre).map(o => o.q), obs.filter(o => o.g === ancre).map(o => o.o)); if (!G) return null;
+  poses[ancre] = { th: 0, tx: 0, ty: 0 };
+  for (let it = 0; it < (groupes.length > 1 ? 12 : 1); it++) {
+    for (const g of groupes) { if (g === ancre) continue;
+      const L = obs.filter(o => o.g === g), P = L.map(o => ap3(G, o.q[0], o.q[1])), mo = [0, 0], mp = [0, 0];
+      L.forEach((o, i) => { mo[0] += o.o[0] / L.length; mo[1] += o.o[1] / L.length; mp[0] += P[i][0] / L.length; mp[1] += P[i][1] / L.length; });
+      let sxx = 0, sxy = 0; L.forEach((o, i) => { const a = [o.o[0] - mo[0], o.o[1] - mo[1]], b = [P[i][0] - mp[0], P[i][1] - mp[1]]; sxx += a[0] * b[0] + a[1] * b[1]; sxy += a[0] * b[1] - a[1] * b[0]; });
+      const th = Math.atan2(sxy, sxx), c = Math.cos(th), s = Math.sin(th);
+      poses[g] = { th, tx: mp[0] - (c * mo[0] - s * mo[1]), ty: mp[1] - (s * mo[0] + c * mo[1]) }; }
+    const cible = obs.map(o => { const p = poses[o.g], c = Math.cos(p.th), s = Math.sin(p.th); return [c * o.o[0] - s * o.o[1] + p.tx, s * o.o[0] + c * o.o[1] + p.ty]; });
+    const Gn = fitH(obs.map(o => o.q), cible); if (!Gn) break; G = Gn;
+  }
+  return { G, poses };
+}
+function cholesky(A, n) { const L = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { let s = A[i * n + j]; for (let k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
+    if (i === j) { if (s <= 0) return null; L[i * n + i] = Math.sqrt(s); } else L[i * n + j] = s / L[j * n + j]; } return L; }
+function cholResoudre(L, n, b) { const y = new Float64Array(n), x = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * n + k] * y[k]; y[i] = s / L[i * n + i]; }
+  for (let i = n - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < n; k++) s -= L[k * n + i] * x[k]; x[i] = s / L[i * n + i]; } return x; }
+function ajusterTout(places, liens, ancre, poses0, alea) {
+  // ajustement d'ensemble (façon Phone2CAD/COLMAP, en plan) : chaque photo a sa mise à plat, chaque mire sa place sur le mur ;
+  // on cherche tout à la fois pour que les points communs se superposent et que les mires aient leur vraie taille.
+  const pid = new Map(); let np = 0;
+  for (const pl of places) { pid.set(pl.i, np); np += 8; const f = Math.max(pl.it.w, pl.it.h) / 2;
+    pl.N = [1 / f, 0, -pl.it.w / 2 / f, 0, 1 / f, -pl.it.h / 2 / f, 0, 0, 1]; pl.H0 = mul3(pl.Hw, inv3(pl.N)); }
+  const grp = [...new Set(places.flatMap(p => p.mk.tous.map(t => t.groupe)))].filter(g => g !== ancre), gid = {};
+  for (const g of grp) { gid[g] = np; np += 3; }
+  const kd = np++;                                                    // distorsion de l'objectif (une seule pour toutes les photos : même appareil)
+  const und = (pl, x, y, k1) => { const f = Math.max(pl.it.w, pl.it.h) / 2, xn = (x - pl.it.w / 2) / f, yn = (y - pl.it.h / 2) / f, c = 1 + k1 * (xn * xn + yn * yn); return [pl.it.w / 2 + xn * c * f, pl.it.h / 2 + yn * c * f]; };
+  const lp = new Map(places.map(p => [p.i, p]));
+  const ech = (H, x, y) => { const a = ap3(H, x, y), b = ap3(H, x + 1, y), c = ap3(H, x, y + 1); return (Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - a[0], c[1] - a[1])) / 2; };
+  const obs = [];
+  // une mire floue donne des coins décalés : on ne garde que les vues nettes d'une feuille, s'il y en a
+  const nettes = {}; for (const pl of places) for (const t of pl.mk.tous) if (pl.netteMire == null || pl.netteMire >= SEUIL_MIRE[1]) nettes[t.groupe] = true;
+  for (const pl of places) for (const t of pl.mk.tous) if (!nettes[t.groupe] || pl.netteMire == null || pl.netteMire >= SEUIL_MIRE[1]) for (let k = 0; k < t.pix.length / 2; k++)
+    obs.push({ m: 1, j: pl.i, x: t.pix[2 * k], y: t.pix[2 * k + 1], g: t.groupe, ox: t.obj[2 * k], oy: t.obj[2 * k + 1], s: ech(pl.Hw, t.pix[2 * k], t.pix[2 * k + 1]) });
+  for (const L of liens) { const n = L.n, pas = Math.max(1, Math.floor(n / 60));
+    for (let k = 0; k < n; k += pas) obs.push({ m: 0, a: L.a, b: L.b, xa: L.ia[2 * k], ya: L.ia[2 * k + 1], xb: L.ib[2 * k], yb: L.ib[2 * k + 1], s: ech(lp.get(L.a).Hw, L.ia[2 * k], L.ia[2 * k + 1]) }); }
+  const Hs = p => { const o = {}; for (const pl of places) { const q = pid.get(pl.i), D = [1 + p[q], p[q + 1], p[q + 2], p[q + 3], 1 + p[q + 4], p[q + 5], p[q + 6], p[q + 7], 1]; o[pl.i] = mul3(pl.H0, mul3(D, pl.N)); } return o; };
+  const pose = (g, p) => { if (g === ancre) return [1, 0, 0, 0]; const q = gid[g], P0 = poses0[g] || { th: 0, tx: 0, ty: 0 }, th = P0.th + p[q]; return [Math.cos(th), Math.sin(th), P0.tx + p[q + 1] * 100, P0.ty + p[q + 2] * 100]; };
+  let sm = 0.45, sl = 1.0;
+  const res = p => { const H = Hs(p), Hi = {}, r = new Float64Array(obs.length * 2 + 1), P = {}; for (const g of grp) P[g] = pose(g, p); for (const k in H) Hi[k] = inv3(H[k]);
+    const k1 = p[kd] * 0.01;
+    obs.forEach((o, i) => { if (o.m) { const uu = und(lp.get(o.j), o.x, o.y, k1), q = ap3(H[o.j], uu[0], uu[1]), z = o.g === ancre ? [1, 0, 0, 0] : P[o.g], tx = z[0] * o.ox - z[1] * o.oy + z[2], ty = z[1] * o.ox + z[0] * o.oy + z[3];
+        r[2 * i] = (q[0] - tx) / o.s / sm; r[2 * i + 1] = (q[1] - ty) / o.s / sm; }
+      else { const ua = und(lp.get(o.a), o.xa, o.ya, k1), ub = und(lp.get(o.b), o.xb, o.yb, k1), u = ap3(H[o.a], ua[0], ua[1]), v = ap3(Hi[o.b], u[0], u[1]); r[2 * i] = (v[0] - ub[0]) / sl; r[2 * i + 1] = (v[1] - ub[1]) / sl; } });   // écart mesuré dans la photo b, en pixels
+    r[obs.length * 2] = places.length > 1 ? p[kd] : p[kd] * 100;     // a priori : distorsion faible (±0,01) ; bloquée s'il n'y a qu'une photo
+    return r; };
+  const m = obs.length * 2 + 1; let p = new Float64Array(np), JtJ, L, lam = 1e-3;
+  let robuste = false; const cout = r => { let c = 0; for (const v of r) { const a = Math.abs(v); c += a <= 2 || !robuste ? v * v : 4 * a - 4; } return c; };
+  const etape = (iters) => { for (let it = 0; it < iters; it++) {
+    const r0 = res(p), c0 = cout(r0), w = r0.map(v => Math.abs(v) <= 2 || !robuste ? 1 : 2 / Math.abs(v)), J = new Float64Array(m * np), h = 1e-6;
+    for (let k = 0; k < np; k++) { const pk = p[k]; p[k] = pk + h; const r1 = res(p); p[k] = pk; for (let i = 0; i < m; i++) J[i * np + k] = (r1[i] - r0[i]) / h; }
+    JtJ = new Float64Array(np * np); const g = new Float64Array(np);
+    for (let i = 0; i < m; i++) { const wi = w[i], ri = r0[i]; if (!wi) continue; const o = i * np;
+      for (let a = 0; a < np; a++) { const ja = J[o + a]; if (!ja) continue; g[a] -= wi * ja * ri; for (let b = 0; b <= a; b++) JtJ[a * np + b] += wi * ja * J[o + b]; } }
+    for (let a = 0; a < np; a++) for (let b = 0; b < a; b++) JtJ[b * np + a] = JtJ[a * np + b];
+    let ok = false, pas = 0;
+    for (let essai = 0; essai < 8 && !ok; essai++) {           // Levenberg-Marquardt : on n'accepte un pas que s'il améliore
+      const A = JtJ.slice(); for (let a = 0; a < np; a++) A[a * np + a] = A[a * np + a] * (1 + lam) + 1e-9;
+      const Lc = cholesky(A, np); if (!Lc) { lam *= 10; continue; } const d = cholResoudre(Lc, np, g), q = p.map((v, k) => v + d[k]);
+      if (cout(res(q)) < c0) { p = q; ok = true; lam = Math.max(1e-6, lam / 3); pas = Math.max(...d.map(Math.abs)); } else lam *= 10; }
+    const A = JtJ.slice(); for (let a = 0; a < np; a++) A[a * np + a] += 1e-9; L = cholesky(A, np); if (!L) return false;
+    if (!ok || pas < 1e-8) break; } return true; };
+  if (!etape(8)) return null; robuste = true; if (!etape(4)) return null;
+  // bruits réels : marqueurs et points communs, estimés sur ce qui reste (médiane robuste), jamais moins que prévu
+  const rf = res(p), em = [], el = []; obs.forEach((o, i) => { const v = Math.hypot(rf[2 * i], rf[2 * i + 1]) / Math.SQRT2; (o.m ? em : el).push(v); });
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+  sm *= Math.max(1, 1.4826 * med(em)); sl *= Math.max(0.3, 1.4826 * med(el));
+  if (!etape(4)) return null;
+  const Hfin = Hs(p);
+  // incertitude : tirages dans la covariance de l'ajustement (gonflée si les restes sont plus grands que prévu)
+  const rr = res(p); let chi = 0, cnt = 0; rr.forEach(v => { if (Math.abs(v) <= 4) { chi += v * v; cnt++; } });
+  const fv = Math.sqrt(Math.max(1, chi / Math.max(1, cnt - np))), tir = [];
+  const gauss = () => Math.sqrt(-2 * Math.log(alea() + 1e-12)) * Math.cos(2 * Math.PI * alea());
+  for (let t = 0; t < 30; t++) { const z = new Float64Array(np).map(() => gauss() * fv), d = new Float64Array(np);
+    for (let i = np - 1; i >= 0; i--) { let s = z[i]; for (let k = i + 1; k < np; k++) s -= L[k * np + i] * d[k]; d[i] = s / L[i * np + i]; }   // d = L^-T z : covariance (JtJ)^-1
+    tir.push(Hs(p.map((v, k) => v + d[k]))); }
+  return { H: Hfin, tirages: tir, sm, sl, fv, nobs: obs.length, k1: p[kd] * 0.01 };
+}
+async function assembler(liste, progres) {
+  await chargerOpenCV(); const cv = window.cv, garde = [], g = x => (garde.push(x), x);
+  let graine = 12345; const alea = () => (graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const gauss = () => Math.sqrt(-2 * Math.log(alea() + 1e-12)) * Math.cos(2 * Math.PI * alea());
+  try {
+    const P = [];
+    for (let i = 0; i < liste.length; i++) {
+      progres && progres(`Je regarde la photo ${i + 1} sur ${liste.length}…`); await pause();
+      const it = liste[i], kA = Math.min(1, 3200 / Math.max(it.w, it.h)), m1 = cv.imread(toile(it.src, kA, it.w, it.h)), gA = new cv.Mat();
+      cv.cvtColor(m1, gA, cv.COLOR_RGBA2GRAY); m1.delete();
+      const mk = marqueurs(cv, gA, kA), q = nettete(cv, gA);
+      const kf = Math.min(1, 1400 / Math.max(it.w, it.h)), gf = new cv.Mat(); cv.resize(gA, gf, new cv.Size(Math.round(it.w * kf), Math.round(it.h * kf)), 0, 0, cv.INTER_AREA); gA.delete();
+      const orb = new cv.ORB(4000), kp = new cv.KeyPointVector(), de = g(new cv.Mat()), vide = new cv.Mat();
+      orb.detectAndCompute(gf, vide, kp, de); const pts = [];
+      for (let j = 0; j < kp.size(); j++) { const p = kp.get(j).pt; pts.push(p.x / kf, p.y / kf); }
+      orb.delete(); kp.delete(); vide.delete(); gf.delete();
+      let nm = null; if (mk.n) try { nm = analyserCadre(it.src, it.w, it.h, false).netteMire; } catch (e) {}
+      P.push({ i, it, mk, q, de, pts, kf, C: null, prof: -1, de_qui: -1, netteMire: nm });
+    }
+    const avec = P.filter(p => p.mk.n); if (!avec.length) return { trouve: false, raison: "mire" };
+    const ref = avec.reduce((a, b) => b.mk.n * b.mk.cotePx > a.mk.n * a.mk.cotePx ? b : a), ancre = ref.mk.groupe;
+    ref.C = [1, 0, 0, 0, 1, 0, 0, 0, 1]; ref.prof = 0;
+    // raccords : photo b -> photo a, en pixels d'origine (points communs ORB, RANSAC puis moindres carrés sur les bons points)
+    const bf = g(new cv.BFMatcher(cv.NORM_HAMMING, false)), cache = {};
+    const fit = (xb, xa) => { const Bm = cv.matFromArray(xb.length / 2, 1, cv.CV_32FC2, xb), Am = cv.matFromArray(xa.length / 2, 1, cv.CV_32FC2, xa), Hh = cv.findHomography(Bm, Am, 0);
+      const r = Hh.empty() ? null : Array.from(Hh.data64F); Bm.delete(); Am.delete(); Hh.delete(); return r; };
+    const lien = (a, b) => {
+      const cle = a.i + "-" + b.i; if (cle in cache) return cache[cle];
+      if (!a.de.rows || !b.de.rows) return cache[cle] = null;
+      const mv = new cv.DMatchVectorVector(); bf.knnMatch(b.de, a.de, mv, 2); const pb = [], pa = [];
+      for (let i = 0; i < mv.size(); i++) { const m = mv.get(i); if (m.size() >= 2) { const m0 = m.get(0), m1 = m.get(1);
+        if (m0.distance < 0.75 * m1.distance) { pb.push(b.pts[2 * m0.queryIdx], b.pts[2 * m0.queryIdx + 1]); pa.push(a.pts[2 * m0.trainIdx], a.pts[2 * m0.trainIdx + 1]); } } m.delete(); }
+      mv.delete(); if (pb.length < 24) return cache[cle] = null;
+      const B = cv.matFromArray(pb.length / 2, 1, cv.CV_32FC2, pb), A = cv.matFromArray(pa.length / 2, 1, cv.CV_32FC2, pa), msk = new cv.Mat();
+      const H = cv.findHomography(B, A, cv.RANSAC, 2.5 / Math.min(a.kf, b.kf), msk, 3000, 0.995); B.delete(); A.delete();
+      if (H.empty()) { H.delete(); msk.delete(); return cache[cle] = null; }
+      const ib = [], ia = []; for (let i = 0; i < pb.length / 2; i++) if (msk.data[i]) { ib.push(pb[2 * i], pb[2 * i + 1]); ia.push(pa[2 * i], pa[2 * i + 1]); }
+      H.delete(); msk.delete();
+      if (ib.length / 2 < 40 || ib.length / pb.length < 0.2) return cache[cle] = null;   // assez de points communs, sinon raccord douteux
+      const Hba = fit(ib, ia); if (!Hba) return cache[cle] = null;
+      const w = b.it.w, h = b.it.h, co = [[0, 0], [w, 0], [w, h], [0, h]].map(([x, y]) => ap3(Hba, x, y));   // garde-fou : ni écrasée ni retournée
+      if (co.some(c => c[2] <= 0)) return cache[cle] = null;
+      let air = 0; for (let i = 0; i < 4; i++) { const p = co[i], q2 = co[(i + 1) % 4]; air += p[0] * q2[1] - q2[0] * p[1]; } air /= 2;
+      const rap = air / (w * h); if (!(rap > 0.15 && rap < 6)) return cache[cle] = null;
+      return cache[cle] = { Hba, ib, ia, n: ib.length / 2 };
+    };
+    for (;;) {
+      let best = null;
+      for (const a of P) if (a.C) for (const b of P) if (!b.C) { progres && progres("Je raccorde les photos entre elles…"); const L = lien(a, b); if (L && (!best || L.n > best.L.n)) best = { a, b, L }; }
+      if (!best) break;
+      best.b.C = mul3(best.a.C, best.L.Hba); best.b.prof = best.a.prof + 1; best.b.de_qui = best.a.i; best.b.lienL = best.L;
+      await pause();
+    }
+    const places = P.filter(p => p.C), rates = P.filter(p => !p.C).map(p => p.i + 1);
+    // toutes les feuilles vues (A, B…), ramenées dans la photo de référence, puis mur à plat (G)
+    const observations = (bruit, chaines) => { const o = [];
+      for (const p of places) { const C = chaines ? chaines[p.i] : p.C;
+        for (const gr of p.mk.tous) for (let k = 0; k < gr.pix.length / 2; k++) {
+          const x = gr.pix[2 * k] + (bruit ? 0.45 * gauss() : 0), y = gr.pix[2 * k + 1] + (bruit ? 0.45 * gauss() : 0), qq = ap3(C, x, y);
+          o.push({ g: gr.groupe, q: [qq[0], qq[1]], o: [gr.obj[2 * k], gr.obj[2 * k + 1]] }); } }
+      return o; };
+    const sol = poseMires(observations(false), null, ancre); if (!sol) return { trouve: false, raison: "erreur" };
+    const G0 = sol.G; for (const p of places) p.Hw = mul3(G0, p.C);
+    const feuilles = Object.keys(sol.poses).length;
+    // tous les raccords entre photos placées (boucles comprises), puis ajustement d'ensemble
+    progres && progres("J'ajuste l'ensemble…"); await pause();
+    const liens = []; for (let x = 0; x < places.length; x++) for (let y = x + 1; y < places.length; y++) { const a = places[x], b = places[y], L = lien(a, b) || lien(b, a);
+      if (!L) continue; const e = { ...L, a: L === cache[a.i + "-" + b.i] ? a.i : b.i, b: L === cache[a.i + "-" + b.i] ? b.i : a.i };
+      // raccord gardé seulement s'il est d'accord avec la première mise en place (sinon : faux points communs)
+      const Pa = P[e.a], Pb = P[e.b], Hbi = inv3(Pb.Hw), ec = []; for (let k = 0; k < e.n; k++) { const u = ap3(Pa.Hw, e.ia[2 * k], e.ia[2 * k + 1]), v = ap3(Hbi, u[0], u[1]); ec.push(Math.hypot(v[0] - e.ib[2 * k], v[1] - e.ib[2 * k + 1])); }
+      ec.sort((x, y) => x - y); const arbre = Pa.de_qui === Pb.i || Pb.de_qui === Pa.i;
+      if (arbre || (e.n >= 60 && ec[ec.length >> 1] < 25)) liens.push(e); }
+    const aj = ajusterTout(places, liens, ancre, sol.poses, alea);
+    if (aj) for (const p of places) p.Hw = aj.H[p.i];
+    const k1 = aj ? aj.k1 : 0;
+    const G = mul3(ref.Hw, inv3(ref.C));
+    // repère de sortie : haut de la photo de référence en haut
+    const a1 = ap3(G, ref.it.w / 2, ref.it.h * 0.45), a2 = ap3(G, ref.it.w / 2, ref.it.h * 0.55);
+    const ang = Math.atan2(a2[1] - a1[1], a2[0] - a1[0]), quart = Math.round((Math.PI / 2 - ang) / (Math.PI / 2)), th = quart * Math.PI / 2;
+    const co = Math.round(Math.cos(th)), si = Math.round(Math.sin(th)), Rm = [co, -si, 0, si, co, 0, 0, 0, 1];
+    const obj = ref.mk.obj, cx = obj.filter((v, i) => i % 2 === 0).reduce((t, v) => t + v, 0) / (obj.length / 2), cy = obj.filter((v, i) => i % 2).reduce((t, v) => t + v, 0) / (obj.length / 2);
+    const pa0 = sol.poses[ancre], LIM = 30000, [mx, my] = ap3(Rm, cx + pa0.tx, cy + pa0.ty);
+    for (const p of places) {                       // zone utile de chaque photo : là où elle n'est pas trop étirée (≤ 4 × l'échelle du centre)
+      const M = mul3(Rm, p.Hw), ech = (x, y) => { const a = ap3(M, x, y), b = ap3(M, x + 1, y), c = ap3(M, x, y + 1); return Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1])); };
+      const s0 = ech(p.it.w / 2, p.it.h / 2), z0 = Math.sign(ap3(M, p.it.w / 2, p.it.h / 2)[2]), pts = [];
+      for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) { const x = p.it.w * i / 16, y = p.it.h * j / 16, q = ap3(M, x, y);
+        if (Math.sign(q[2]) === z0 && ech(x, y) <= 4 * s0 && Math.abs(q[0] - mx) < LIM && Math.abs(q[1] - my) < LIM) pts.push([q[0], q[1]]); }
+      p.polyMm = pts.length >= 3 ? enveloppe(pts) : null;
+    }
+    const tous = places.filter(p => p.polyMm).flatMap(p => p.polyMm), X = tous.map(p => p[0]), Y = tous.map(p => p[1]);
+    const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), bw = x1 - x0, bh = y1 - y0;
+    const MAXC = 3000, s = Math.min(MAXC / bw, MAXC / bh, Math.sqrt(7e6 / (bw * bh))), W = Math.max(50, Math.round(bw * s)), Ht = Math.max(50, Math.round(bh * s));
+    const T = [s, 0, -s * x0, 0, s, -s * y0, 0, 0, 1], OUT = mul3(T, Rm), OUTi = inv3(OUT);
+    const out = document.createElement("canvas"); out.width = W; out.height = Ht; const ox = out.getContext("2d");
+    ox.fillStyle = "rgb(10,28,19)"; ox.fillRect(0, 0, W, Ht);
+    const ordre = places.filter(p => p.polyMm).sort((a, b) => (b.mk.n ? 0 : 1) - (a.mk.n ? 0 : 1) || b.prof - a.prof);   // photos avec une mire par-dessus
+    for (const p of ordre) {
+      progres && progres(`Je mets à plat la photo ${p.i + 1}…`); await pause();
+      const kw = Math.min(1, 2400 / Math.max(p.it.w, p.it.h)); let src = cv.imread(toile(p.it.src, kw, p.it.w, p.it.h)); const dst = new cv.Mat();
+      if (Math.abs(k1) > 1e-4) {                     // on corrige la distorsion de l'objectif trouvée par l'ajustement
+        const w = src.cols, h = src.rows, f = Math.max(w, h) / 2, mx1 = new cv.Mat(h, w, cv.CV_32FC1), my1 = new cv.Mat(h, w, cv.CV_32FC1), X = mx1.data32F, Y = my1.data32F;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const un = (x - w / 2) / f, vn = (y - h / 2) / f; let a = un, b = vn;
+          for (let it = 0; it < 4; it++) { const c = 1 + k1 * (a * a + b * b); a = un / c; b = vn / c; } X[y * w + x] = w / 2 + a * f; Y[y * w + x] = h / 2 + b * f; }
+        const s2 = new cv.Mat(); cv.remap(src, s2, mx1, my1, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 0)); src.delete(); mx1.delete(); my1.delete(); src = s2; }
+      p.A = mul3(OUT, p.Hw); const Aw = cv.matFromArray(3, 3, cv.CV_64F, mul3(p.A, [1 / kw, 0, 0, 0, 1 / kw, 0, 0, 0, 1]));
+      cv.warpPerspective(src, dst, Aw, new cv.Size(W, Ht), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 0));
+      const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = Ht; cv.imshow(tmp, dst); src.delete(); dst.delete(); Aw.delete();
+      p.poly = p.polyMm.map(([x, y]) => [(x - x0) * s, (y - y0) * s]);
+      ox.save(); ox.beginPath(); p.poly.forEach(([x, y], i) => ox[i ? "lineTo" : "moveTo"](x, y)); ox.closePath(); ox.clip(); ox.drawImage(tmp, 0, 0); ox.restore();
+    }
+    // tirages pour le ± : coins des mires bougés (±0,45 px) ET points communs ré-échantillonnés, puis tout est refait
+    progres && progres("Je calcule la précision…"); await pause();
+    const NT = 30, dans = M => M.map(v => +v.toPrecision(7)), Z = Object.fromEntries(places.map(p => [p.i, []]));
+    const parProf = places.slice().sort((a, b) => a.prof - b.prof);
+    if (aj) for (let t = 0; t < NT; t++) for (const p of places) Z[p.i].push(dans(mul3(mul3(OUT, mul3(aj.tirages[t][p.i], inv3(p.Hw))), OUTi)));
+    else for (let t = 0; t < NT; t++) {
+      const Ct = {};
+      for (const p of parProf) { if (p === ref) { Ct[p.i] = p.C; continue; }
+        const L = p.lienL, n = L.n, xb = [], xa = []; for (let k = 0; k < n; k++) { const r = Math.floor(alea() * n); xb.push(L.ib[2 * r], L.ib[2 * r + 1]); xa.push(L.ia[2 * r], L.ia[2 * r + 1]); }
+        const Hb = fit(xb, xa) || L.Hba; Ct[p.i] = mul3(Ct[p.de_qui], Hb); }
+      const st = poseMires(observations(true, Ct), G, ancre);
+      for (const p of places) { const Hwt = st ? mul3(st.G, Ct[p.i]) : p.Hw; Z[p.i].push(dans(mul3(mul3(OUT, mul3(Hwt, inv3(p.Hw))), OUTi))); }
+      if (t % 6 === 5) await pause();
+    }
+    const zones = ordre.map(p => ({ photo: p.i + 1, poly: p.poly.map(([x, y]) => [+x.toFixed(1), +y.toFixed(1)]), Z: Z[p.i] }));
+    const mk = ref.mk, n = mk.n, relImp = mireRegle() ? 0.003 : 0.015;
+    const span = n > 1 ? Math.max(...obj.filter((v, i) => i % 2 === 0)) - Math.min(...obj.filter((v, i) => i % 2 === 0)) : MIRE.cote;
+    const rel = Math.sqrt((Math.sqrt(2) * 0.5 * (MIRE.cote / mk.cotePx) / span / Math.sqrt(n)) ** 2 + relImp ** 2);
+    const [cxo, cyo] = ap3(T, mx, my);
+    return { trouve: true, canvas: out, mpp: 1 / (s * 1000), qualite: ref.q, assemblage: { n: liste.length, placees: places.length, rates, ref: ref.i + 1, feuilles },
+             A: P.map(p => p.A || null), k1,
+             mire: { n, ids: mk.ids, rel, relImp, relCoin: 0.25 / Math.max(1, Math.min(...places.filter(p => p.mk.n).map(p => p.mk.cotePx * Math.min(1, 3200 / Math.max(p.it.w, p.it.h))))), cotePx: Math.round(mk.cotePx), centre: [cxo, cyo], span: span * s, etalonnee: !!mireRegle(), tirages: Z[ref.i], zones, feuilles } };
+  } catch (e) { console.warn("assemblage", e); return { trouve: false, raison: "erreur", erreur: String(e && e.message || e) }; }
+  finally { for (const x of garde) try { x.delete(); } catch (e) {} }
+}
+async function assemblerPhotos(liste) {
+  if (liste.length === 1) return demarrer(liste[0].src, liste[0].w, liste[0].h, liste[0].nom);
+  attente(`J'assemble ${liste.length} photos…`);
+  const r = await assembler(liste, t => attente(t)); attente("");
+  if (!r.trouve) return dire(r.raison === "mire" ? "Pour assembler plusieurs photos, il faut que <b>la mire</b> soit bien visible sur au moins une d'entre elles." : "L'assemblage n'a pas marché : reprends les photos en gardant <b>un tiers en commun</b> d'une photo à l'autre.");
+  demarrer(r.canvas, r.canvas.width, r.canvas.height, liste.length + " photos assemblées", r);
+}
+
 // ============================================================ panneaux
 function panneau(html) { $("panneauContenu").innerHTML = html; $("panneau").hidden = false; }
 $("panneau").addEventListener("click", e => { if (e.target.id === "panneau") $("panneau").hidden = true; });
 async function panneauMenu() {
   const liste = ((await bd("tout")) || []).sort((a, b) => b.maj - a.maj);
   panneau(`<h2>Mes relevés</h2>
-    <div class="choix" style="margin-bottom:12px"><button id="pNouv">📷 Nouvelle photo<small>Un nouveau relevé</small></button><button id="pImp">🖼 Importer<small>Photo ou vidéo du téléphone</small></button><button id="pAide">? Aide<small>Les commandes</small></button></div>
+    <div class="choix" style="margin-bottom:12px"><button id="pNouv">📷 Nouvelle photo<small>Un nouveau relevé</small></button><button id="pImp">🖼 Importer<small>Photo ou vidéo du téléphone</small></button><button id="pMire">🎯 Mire à imprimer<small>Échelle et redressement tout seuls</small></button><button id="pEtal">📏 Étalonner la mire<small>Après impression</small></button><button id="pSerie">🧩 Plusieurs photos<small>Assembler un grand mur</small></button><button id="pFilm">🎬 Filmer le mur<small>Je choisis les images</small></button><button id="pAide">? Aide<small>Les commandes</small></button>${BOITE ? `<a class="lienViseur" href="${LIEN_VISEUR}" target="_blank" rel="noopener">📷 Viseur guidé<small>Version téléphone, caméra en direct</small></a>` : ""}</div>
     ${liste.length ? liste.map(r => `<div class="item"><img src="${r.image}" alt=""><div><b>${esc(r.nom)}</b><br><small>${r.lignes.filter(l => l.cote).length} cote(s) · ${r.notes.length} note(s)${r.redresse ? " · de face" : ""}</small></div><button class="btn" data-o="${r.id}">Ouvrir</button></div>`).join("") : "<p>Aucun relevé enregistré sur ce téléphone.</p>"}
     <p style="font-size:13px">Les relevés restent sur ce téléphone. Pour les envoyer au bureau : <b>⇩ Partager</b>.</p>`);
   $("pNouv").onclick = () => { $("panneau").hidden = true; $("fichier").click(); };
   $("pAide").onclick = () => { $("panneau").hidden = true; executer("aide"); };
   $("pImp").onclick = () => { $("panneau").hidden = true; $("importer").click(); };
+  $("pSerie").onclick = () => { $("panneau").hidden = true; ouvrirViseur(true); };
+  $("pFilm").onclick = () => { $("panneau").hidden = true; $("filmer").click(); };
+  $("pMire").onclick = async () => { try { const r = await fetch("mire_releve_A4.pdf"); if (!r.ok) throw 0; partager("mire_releve_A4.pdf", await r.blob(), "application/pdf"); }
+    catch (e) { dire("Je n'arrive pas à charger la mire : ouvre l'appli une fois avec Internet."); } };
+  $("pEtal").onclick = () => { const v = mireRegle();
+    panneau(`<h2>Étalonner la mire</h2><p>Imprime la mire à <b>100 %</b> (taille réelle), puis mesure à la règle la bande graduée « 100 mm » de la feuille. Écris ici ce que tu mesures, en millimètres :</p>
+      <input id="eMm" type="number" step="0.1" min="80" max="120" value="${v || ""}" placeholder="100" style="width:100%;font-size:22px;padding:10px;border-radius:10px;border:0">
+      <div class="choix" style="margin-top:12px"><button id="eOk">Enregistrer<small>Corrige l'écart de l'imprimante</small></button><button id="eRaz">Oublier<small>Revenir à 100 mm</small></button></div>`);
+    $("eOk").onclick = () => { const x = parseFloat(String($("eMm").value).replace(",", ".")); if (!(x > 80 && x < 120)) return dire("Donne une longueur entre 80 et 120 mm.");
+      try { localStorage.setItem("mire_regle_mm", String(x)); } catch (e) {} $("panneau").hidden = true; dire(`Mire étalonnée : la règle mesure <b>${String(x).replace(".", ",")} mm</b>. Les prochaines photos en tiennent compte.`); };
+    $("eRaz").onclick = () => { try { localStorage.removeItem("mire_regle_mm"); } catch (e) {} $("panneau").hidden = true; dire("Étalonnage oublié."); }; };
   document.querySelectorAll("[data-o]").forEach(b => b.onclick = () => ouvrirReleve(b.dataset.o));
 }
 async function ouvrirReleve(id) {
@@ -1120,7 +1726,7 @@ async function aiguiller() {
   const a = ((await bd("tout")) || []).filter(r => !r.transfere);
   const aller = () => { location.href = LIEN_CLAUDE; };
   if (!a.length) {
-    panneau(`<h2>Ouverture de la version Claude…</h2><p>Tu es connecté : je t'ouvre la version avec Claude.</p><button class="second" id="aRester">Rester sur la version locale</button>`);
+    panneau(`<h2>Ouverture de la version Claude…</h2><p>Tu es connecté : je t'ouvre la version avec Claude.</p><button class="second" id="aRester">Rester sur la version locale (viseur guidé)</button>`);
     const t = setTimeout(aller, 1500); $("aRester").onclick = () => { clearTimeout(t); $("panneau").hidden = true; };
     return;
   }
@@ -1143,12 +1749,23 @@ async function aiguiller() {
 }
 
 let ENVOI = null;
-async function boite() { if (!ENVOI) { if (!window.claude) return null; const [assets, db] = await Promise.all([claude.use("assets"), claude.use("db")]); if (!assets || !db) return null; ENVOI = { assets, db }; } return ENVOI; }
+let MANQUE = "";
+async function boite() {
+  if (!ENVOI) {
+    if (!window.claude) { MANQUE = "pas dans Claude"; return null; }
+    const [assets, db] = await Promise.all([claude.use("assets"), claude.use("db")]);
+    MANQUE = !assets && !db ? "fichiers et base" : !assets ? "fichiers" : !db ? "base" : "";
+    if (db) try { await db.doc("journal/" + Date.now()).set({ quand: Date.now(), quoi: "ouverture boîte", manque: MANQUE, agent: navigator.userAgent.slice(0, 160) }); } catch (e) {}
+    if (!assets || !db) return null; ENVOI = { assets, db };
+  }
+  return ENVOI;
+}
+async function noter(quoi) { try { const b = ENVOI || (window.claude && { db: await claude.use("db") }); if (b && b.db) await b.db.doc("journal/" + Date.now()).set({ quand: Date.now(), quoi: String(quoi).slice(0, 300) }); } catch (e) {} }
 async function traiterFile() {
   if (!BOITE || !navigator.onLine || traiterFile.occupe) return; traiterFile.occupe = true;
   try {
     const liste = ((await bd("tout")) || []).filter(r => r.envoi && r.envoi.etat === "en_attente"); if (!liste.length) return;
-    const b = await boite(); if (!b) { dire("La boîte d'envoi n'est pas disponible ici (version Claude ouverte avec ton compte ?). Le relevé reste en attente."); return; }
+    const b = await boite(); if (!b) { dire("La boîte d'envoi n'est pas disponible ici (manque : " + esc(MANQUE) + "). Le relevé reste en attente. Essaie d'ouvrir la version Claude dans Chrome."); return; }
     for (const r of liste) {
       const fs = await paquet(r), fichiers = [];
       for (const f of fs) { const a = await b.assets.upload(f); fichiers.push({ nom: f.name, id: a.id, type: f.type || "", octets: a.sizeBytes }); }
@@ -1159,7 +1776,7 @@ async function traiterFile() {
       dire(`📨 <b>${esc(r.nom)}</b> est dans la boîte d'envoi. Numérobis le range sur le PC et te prévient.`);
       suivre(r.id);
     }
-  } catch (e) { dire("L'envoi n'a pas abouti (" + esc(e.code || e.message || e) + "). Le relevé reste en attente : je réessaie au retour du réseau."); }
+  } catch (e) { noter("échec envoi : " + (e.code || e.message || e)); dire("L'envoi n'a pas abouti (" + esc(e.code || e.message || e) + "). Le relevé reste en attente : je réessaie au retour du réseau."); }
   finally { traiterFile.occupe = false; majHorsLigne(); }
 }
 const suivis = {};
