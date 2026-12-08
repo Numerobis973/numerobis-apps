@@ -233,4 +233,5 @@ carte.on("moveend",()=>{const c=carte.getCenter();ecrire("centre",[c.lng,c.lat])
 addEventListener("offline",()=>toast("Plus de réseau : la carte déjà vue reste affichée, le reste attend le réseau.",4000));
 </script><script src="waldo_sig.js"></script>
 <script>try{WaldoSIG.init({carte,mode:"telephone",base:"sig_libs/",bouton:$("b-sig")});WaldoSIG.surOuverture=()=>fermer()}catch(e){console.error(e)}</script>
+<script src="waldo_boussole.js" data-mode="telephone"></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}</script></body></html>
